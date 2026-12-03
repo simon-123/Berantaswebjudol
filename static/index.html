@@ -1,0 +1,1287 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GarudaWatch — Threat Intelligence &amp; URL Triage</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --bg-canvas: #090b0f;
+      --bg-panel: #0f131a;
+      --bg-input: #0a0d12;
+      --border-subtle: #1c222e;
+      --border-strong: #2a3344;
+    }
+    body {
+      background-color: var(--bg-canvas);
+      color: #e6edf3;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    .mono { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace; }
+    .panel { background-color: var(--bg-panel); border: 1px solid var(--border-subtle); }
+    .input-box { background-color: var(--bg-input); border: 1px solid var(--border-strong); }
+    .input-box:focus { outline: none; border-color: #e11d48; }
+    .tnum { font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-rose-600/30 selection:text-white">
+
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden max-w-sm rounded-md border px-3.5 py-2.5 text-xs shadow-2xl"></div>
+
+  <!-- LOGIN VIEW -->
+  <div id="login-view" class="min-h-screen flex items-center justify-center px-4 hidden">
+    <div class="w-full max-w-sm panel rounded-lg p-6 sm:p-7 space-y-5">
+      <div class="border-b border-[#1c222e] pb-4">
+        <div class="flex items-center gap-2.5">
+          <svg class="w-5 h-5 text-rose-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          </svg>
+          <span class="text-base font-semibold tracking-tight text-white">GarudaWatch</span>
+          <span class="ml-auto text-[11px] mono text-zinc-500">v2.1</span>
+        </div>
+        <p class="text-xs text-zinc-400 mt-1.5">Portal Operasi Tim &amp; Deteksi Web Ilegal</p>
+      </div>
+
+      <form id="login-form" class="space-y-3.5">
+        <div>
+          <label class="block text-[11px] font-medium uppercase tracking-wider text-zinc-400 mb-1.5">Username</label>
+          <input id="login-username" type="text" required autocomplete="username" placeholder="simon / rizky / pakmail / faez" class="w-full input-box rounded-md px-3 py-2 text-sm text-zinc-100 placeholder-zinc-600" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-medium uppercase tracking-wider text-zinc-400 mb-1.5">Password</label>
+          <input id="login-password" type="password" required autocomplete="current-password" placeholder="Masukkan password 16 karakter" class="w-full input-box rounded-md px-3 py-2 text-sm text-zinc-100 placeholder-zinc-600" />
+        </div>
+        <div id="login-error" class="hidden text-xs text-rose-300 bg-rose-950/50 border border-rose-800/60 rounded-md px-3 py-2"></div>
+        <button type="submit" class="w-full py-2 rounded-md bg-rose-600 hover:bg-rose-500 text-xs font-semibold uppercase tracking-wide text-white transition">
+          Sign In
+        </button>
+      </form>
+      <p class="text-[11px] text-zinc-500 leading-relaxed">
+        Dilindungi WAF aktif: percobaan brute-force, SQLi, XSS, atau scanning otomatis diblokir permanen oleh sistem.
+      </p>
+    </div>
+  </div>
+
+  <!-- MAIN WORKSPACE -->
+  <div id="app-view" class="hidden min-h-screen flex flex-col lg:flex-row">
+    <!-- Left Sidebar -->
+    <aside class="w-full lg:w-60 shrink-0 border-b lg:border-b-0 lg:border-r border-[#1c222e] bg-[#0c0f15] flex flex-col justify-between">
+      <div>
+        <div class="px-4 py-4 border-b border-[#1c222e] flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <svg class="w-5 h-5 text-rose-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            </svg>
+            <span class="text-sm font-semibold tracking-tight text-white">GarudaWatch</span>
+          </div>
+          <span class="text-[10px] mono px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">WAF ON</span>
+        </div>
+
+        <nav class="p-2.5 flex lg:flex-col gap-1 overflow-x-auto">
+          <button data-tab="scanner" class="nav-btn text-left px-3 py-2 rounded-md text-xs font-medium bg-[#181e29] text-white whitespace-nowrap">
+            Scanner &amp; Triage
+          </button>
+          <button data-tab="manual" class="nav-btn text-left px-3 py-2 rounded-md text-xs font-medium text-zinc-400 hover:text-zinc-200 hover:bg-[#141923] whitespace-nowrap">
+            Lapor Manual &amp; Sync
+          </button>
+          <button data-tab="report" class="nav-btn text-left px-3 py-2 rounded-md text-xs font-medium text-zinc-400 hover:text-zinc-200 hover:bg-[#141923] whitespace-nowrap">
+            Laporan Tim
+          </button>
+          <button id="nav-security-btn" data-tab="security" class="hidden nav-btn text-left px-3 py-2 rounded-md text-xs font-medium text-zinc-400 hover:text-zinc-200 hover:bg-[#141923] whitespace-nowrap">
+            Keamanan &amp; Blokir IP
+          </button>
+          <button data-tab="tutorial" class="nav-btn text-left px-3 py-2 rounded-md text-xs font-medium text-zinc-400 hover:text-zinc-200 hover:bg-[#141923] whitespace-nowrap">
+            Panduan Tim
+          </button>
+        </nav>
+      </div>
+
+      <div class="p-3 border-t border-[#1c222e] space-y-2.5 text-xs">
+        <div class="flex items-center justify-between">
+          <div>
+            <div id="user-name" class="font-medium text-zinc-100">-</div>
+            <div id="user-role" class="text-[11px] text-zinc-500">-</div>
+          </div>
+          <span class="h-2 w-2 rounded-full bg-emerald-500" title="Terhubung"></span>
+        </div>
+        <div class="flex gap-1.5">
+          <button id="btn-open-pw" class="flex-1 py-1.5 rounded border border-[#262e3d] hover:bg-[#161b24] text-[11px] text-zinc-300">Password</button>
+          <button id="btn-logout" class="flex-1 py-1.5 rounded border border-rose-900/60 hover:bg-rose-950/60 text-[11px] text-rose-300">Sign Out</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="flex-1 min-w-0 flex flex-col">
+      <!-- Top Utility Bar -->
+      <header class="px-5 py-3 border-b border-[#1c222e] bg-[#0c0f15]/70 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2 text-xs">
+          <span class="text-zinc-500">Jadwal:</span>
+          <span id="countdown-badge" class="mono text-[11px] text-amber-300"></span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <label class="flex items-center gap-1.5 text-[11px] text-zinc-400 cursor-pointer select-none mr-1">
+            <input id="auto-sync-toggle" type="checkbox" checked class="accent-emerald-500" />
+            <span>Live Sync (8s)</span>
+          </label>
+          <a href="/api/export?format=txt&ready_only=true" class="px-2.5 py-1.5 rounded-md bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/30 text-[11px] font-medium text-emerald-300">
+            Export Siap Submit (.TXT)
+          </a>
+          <a href="/api/export?format=csv" class="px-2.5 py-1.5 rounded-md border border-[#262e3d] hover:bg-[#161b24] text-[11px] text-zinc-300">
+            Export CSV
+          </a>
+        </div>
+      </header>
+
+      <div class="p-5 space-y-5 max-w-[1400px] w-full mx-auto">
+
+        <!-- TAB: SCANNER & TRIAGE -->
+        <div id="tab-scanner" class="tab-panel space-y-5">
+          <!-- KPI Strip -->
+          <section class="panel rounded-lg grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[#1c222e]">
+            <div class="p-4">
+              <div class="text-[11px] uppercase tracking-wider text-zinc-500">Poin Valid</div>
+              <div id="stat-valid" class="text-2xl font-semibold text-emerald-400 tnum mt-1">0</div>
+            </div>
+            <div class="p-4">
+              <div class="text-[11px] uppercase tracking-wider text-zinc-500">Menunggu Penilaian</div>
+              <div id="stat-pending" class="text-2xl font-semibold text-amber-400 tnum mt-1">0</div>
+            </div>
+            <div class="p-4">
+              <div class="text-[11px] uppercase tracking-wider text-zinc-500">Siap Submit (High/Crit)</div>
+              <div id="stat-ready" class="text-2xl font-semibold text-rose-400 tnum mt-1">0</div>
+            </div>
+            <div class="p-4">
+              <div class="text-[11px] uppercase tracking-wider text-zinc-500">Total Database</div>
+              <div id="stat-total" class="text-2xl font-semibold text-zinc-100 tnum mt-1">0</div>
+            </div>
+          </section>
+
+          <!-- Acquisition & Rule Checker -->
+          <section class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div class="lg:col-span-7 panel rounded-lg p-4 space-y-3.5">
+              <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#1c222e] pb-2.5">
+                <div class="flex gap-1">
+                  <button id="mode-hunt-btn" class="px-3 py-1 rounded text-xs font-medium bg-rose-600 text-white">Auto-Hunt TLD</button>
+                  <button id="mode-batch-btn" class="px-3 py-1 rounded text-xs font-medium text-zinc-400 hover:text-zinc-200">Batch URL Scan</button>
+                </div>
+                <label id="file-upload-label" class="hidden cursor-pointer text-[11px] px-2 py-1 rounded border border-[#262e3d] hover:bg-[#161b24] text-zinc-300">
+                  Muat .txt/.csv
+                  <input id="file-input" type="file" accept=".txt,.csv" class="hidden" />
+                </label>
+              </div>
+
+              <!-- Mode A: Auto-Hunt TLD (.go.id / .co.id / .com) -->
+              <div id="pane-hunt" class="space-y-3 text-xs">
+                <div>
+                  <div class="text-[11px] text-zinc-400 mb-1.5">Pilih Ekstensi Target (TLD):</div>
+                  <div class="flex flex-wrap gap-2">
+                    <label class="flex items-center gap-1.5 px-2 py-1 rounded input-box cursor-pointer"><input type="checkbox" class="hunt-tld accent-rose-500" value="*" checked /><span class="mono">Semua TLD</span></label>
+                    <label class="flex items-center gap-1.5 px-2 py-1 rounded input-box cursor-pointer"><input type="checkbox" class="hunt-tld accent-rose-500" value=".go.id" /><span class="mono">.go.id</span></label>
+                    <label class="flex items-center gap-1.5 px-2 py-1 rounded input-box cursor-pointer"><input type="checkbox" class="hunt-tld accent-rose-500" value=".ac.id" /><span class="mono">.ac.id</span></label>
+                    <label class="flex items-center gap-1.5 px-2 py-1 rounded input-box cursor-pointer"><input type="checkbox" class="hunt-tld accent-rose-500" value=".co.id" /><span class="mono">.co.id</span></label>
+                    <label class="flex items-center gap-1.5 px-2 py-1 rounded input-box cursor-pointer"><input type="checkbox" class="hunt-tld accent-rose-500" value=".com" /><span class="mono">.com</span></label>
+                    <label class="flex items-center gap-1.5 px-2 py-1 rounded input-box cursor-pointer"><input type="checkbox" class="hunt-tld accent-rose-500" value=".id" /><span class="mono">.id</span></label>
+                    <label class="flex items-center gap-1.5 px-2 py-1 rounded input-box cursor-pointer"><input type="checkbox" class="hunt-tld accent-rose-500" value=".site" /><span class="mono">.site</span></label>
+                    <label class="flex items-center gap-1.5 px-2 py-1 rounded input-box cursor-pointer"><input type="checkbox" class="hunt-tld accent-rose-500" value=".vip" /><span class="mono">.vip</span></label>
+                    <label class="flex items-center gap-1.5 px-2 py-1 rounded input-box cursor-pointer"><input type="checkbox" class="hunt-tld accent-rose-500" value=".xyz" /><span class="mono">.xyz</span></label>
+                  </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-[11px] text-zinc-400 mb-1">Kata Kunci Hunt (pisah koma)</label>
+                    <input id="hunt-keywords" type="text" value="slot gacor, togel online, maxwin, rtp live" class="w-full input-box rounded-md px-2.5 py-1.5 mono text-xs text-zinc-100" />
+                  </div>
+                  <div>
+                    <label class="block text-[11px] text-zinc-400 mb-1">Domain / Brand Seed (opsional, 1/baris)</label>
+                    <textarea id="hunt-seeds" rows="2" placeholder="misal: kampus.ac.id atau slot88" class="w-full input-box rounded-md px-2.5 py-1.5 mono text-xs text-zinc-100 placeholder-zinc-600"></textarea>
+                  </div>
+                </div>
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  <div class="flex flex-wrap gap-3 text-[11px] text-zinc-400">
+                    <label class="flex items-center gap-1.5 cursor-pointer"><input id="hunt-paths" type="checkbox" checked class="accent-rose-500" /><span>Cek path injeksi &amp; sitemap</span></label>
+                    <label class="flex items-center gap-1.5 cursor-pointer"><input id="hunt-outbound" type="checkbox" checked class="accent-rose-500" /><span>Ikuti outbound link</span></label>
+                  </div>
+                  <button id="btn-hunt" class="px-4 py-1.5 rounded-md bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-xs font-semibold text-white">
+                    Jalankan Auto-Hunt
+                  </button>
+                </div>
+              </div>
+
+              <!-- Mode B: Batch URL Scan -->
+              <div id="pane-batch" class="hidden space-y-3 text-xs">
+                <textarea
+                  id="scan-targets"
+                  rows="4"
+                  placeholder="Tempel daftar URL/domain (1 per baris)..."
+                  class="w-full input-box rounded-md px-3 py-2 mono text-xs text-zinc-100 placeholder-zinc-600"
+                ></textarea>
+                <div class="grid grid-cols-2 gap-2 text-[11px] text-zinc-300">
+                  <label class="flex items-center gap-2 cursor-pointer"><input id="opt-cloaking" type="checkbox" checked class="accent-rose-500" /><span>Deteksi Cloaking (Googlebot)</span></label>
+                  <label class="flex items-center gap-2 cursor-pointer"><input id="opt-outbound" type="checkbox" class="accent-rose-500" /><span>Crawl Link Keluar</span></label>
+                  <label class="flex items-center gap-2 cursor-pointer"><input id="opt-crt" type="checkbox" class="accent-rose-500" /><span>Subdomain (crt.sh)</span></label>
+                  <label class="flex items-center gap-2 cursor-pointer"><input id="opt-sitemap" type="checkbox" class="accent-rose-500" /><span>Injeksi Sitemap</span></label>
+                </div>
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex items-center gap-2 text-[11px] text-zinc-400">
+                    <span>Threads:</span>
+                    <select id="opt-concurrency" class="input-box rounded px-2 py-1 text-zinc-200">
+                      <option value="4">4</option>
+                      <option value="8" selected>8</option>
+                      <option value="12">12</option>
+                      <option value="16">16</option>
+                    </select>
+                    <input id="opt-delay" type="number" min="0" max="5000" value="0" placeholder="Delay ms" class="w-20 input-box rounded px-2 py-1 text-zinc-200" title="Delay per request (ms)" />
+                    <input id="opt-proxy" type="text" placeholder="Proxy (opsional)" class="w-32 input-box rounded px-2 py-1 text-zinc-200" />
+                  </div>
+                  <button id="btn-scan" class="px-4 py-1.5 rounded-md bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-xs font-semibold text-white">
+                    Scan Daftar
+                  </button>
+                </div>
+              </div>
+
+              <!-- Shared Progress Bar -->
+              <div id="scan-progress-wrap" class="hidden space-y-1 pt-1">
+                <div class="flex justify-between text-[11px] text-zinc-400">
+                  <span id="scan-progress-label">Memproses...</span>
+                  <span id="scan-progress-pct" class="mono">0%</span>
+                </div>
+                <div class="w-full h-1.5 rounded-full bg-[#1a202c] overflow-hidden">
+                  <div id="scan-progress-bar" class="h-full bg-rose-500 transition-all duration-200" style="width: 0%"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Live Rule & Duplicate Checker -->
+            <div class="lg:col-span-5 panel rounded-lg p-4 space-y-3">
+              <div class="border-b border-[#1c222e] pb-2">
+                <h2 class="text-xs font-semibold uppercase tracking-wider text-zinc-300">Cek Aturan &amp; Bentuk Catat</h2>
+              </div>
+              <input
+                id="live-check-input"
+                type="text"
+                placeholder="https://www.TokoBudi.id/Produk/?utm=ig"
+                class="w-full input-box rounded-md px-3 py-2 text-xs mono text-zinc-100 placeholder-zinc-600"
+              />
+              <div id="live-check-result" class="rounded-md bg-[#0a0d12] border border-[#1c222e] p-3 text-xs text-zinc-500 min-h-[112px]">
+                Tempel link untuk validasi format (300 char, tanpa port/IP) dan cek apakah sudah diklaim rekan tim.
+              </div>
+            </div>
+          </section>
+
+          <!-- Findings Table -->
+          <section class="panel rounded-lg overflow-hidden">
+            <div class="p-4 border-b border-[#1c222e] flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
+              <div class="flex flex-wrap items-center gap-1" id="severity-filters">
+                <button data-sev="ALL" class="sev-btn px-2.5 py-1 rounded text-[11px] font-medium bg-[#1c222e] text-white">Semua</button>
+                <button data-sev="CRITICAL" class="sev-btn px-2.5 py-1 rounded text-[11px] font-medium text-rose-400 hover:bg-[#161b24]">CRITICAL</button>
+                <button data-sev="HIGH" class="sev-btn px-2.5 py-1 rounded text-[11px] font-medium text-orange-400 hover:bg-[#161b24]">HIGH</button>
+                <button data-sev="MEDIUM" class="sev-btn px-2.5 py-1 rounded text-[11px] font-medium text-amber-400 hover:bg-[#161b24]">MEDIUM</button>
+                <button data-sev="LOW" class="sev-btn px-2.5 py-1 rounded text-[11px] font-medium text-zinc-400 hover:bg-[#161b24]">LOW</button>
+                <button data-sev="CLEAN" class="sev-btn px-2.5 py-1 rounded text-[11px] font-medium text-emerald-400 hover:bg-[#161b24]">CLEAN</button>
+                <button data-sev="ERROR" class="sev-btn px-2.5 py-1 rounded text-[11px] font-medium text-zinc-500 hover:bg-[#161b24]">ERROR</button>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2 text-xs">
+                <select id="filter-claim" class="input-box rounded px-2 py-1 text-[11px] text-zinc-200">
+                  <option value="ALL">Semua Status</option>
+                  <option value="unclaimed">Belum Disubmit</option>
+                  <option value="pending_review">Menunggu Penilaian</option>
+                  <option value="valid">Valid (+1)</option>
+                  <option value="duplicate">Duplikat (0)</option>
+                  <option value="rejected">Ditolak (0)</option>
+                  <option value="ignored">Diabaikan</option>
+                </select>
+                <select id="filter-member" class="input-box rounded px-2 py-1 text-[11px] text-zinc-200">
+                  <option value="ALL">Semua Anggota</option>
+                  <option value="Simon">Simon</option>
+                  <option value="Rizky">Rizky</option>
+                  <option value="Pak Mail">Pak Mail</option>
+                  <option value="Faez">Faez</option>
+                </select>
+                <input id="filter-search" type="text" placeholder="Filter domain / deskripsi..." class="input-box rounded px-2.5 py-1 text-[11px] text-zinc-200 placeholder-zinc-600 w-44" />
+                <label class="flex items-center gap-1.5 text-[11px] text-zinc-300 cursor-pointer">
+                  <input id="filter-valid-only" type="checkbox" class="accent-emerald-500" />
+                  <span>Lolos Aturan</span>
+                </label>
+              </div>
+            </div>
+
+            <div id="bulk-bar" class="hidden px-4 py-2 bg-[#141923] border-b border-[#1c222e] items-center justify-between gap-2 text-xs">
+              <span class="text-zinc-300"><span id="bulk-count" class="font-semibold text-white">0</span> dipilih</span>
+              <div class="flex flex-wrap gap-1.5">
+                <button onclick="applyBulkStatus('pending_review')" class="px-2 py-1 rounded bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 text-[11px]">Menunggu Penilaian</button>
+                <button onclick="applyBulkStatus('valid')" class="px-2 py-1 rounded bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 text-[11px]">Valid (+1)</button>
+                <button onclick="applyBulkStatus('rejected')" class="px-2 py-1 rounded bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 text-[11px]">Ditolak</button>
+                <button onclick="applyBulkStatus('ignored')" class="px-2 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-[11px]">Abaikan</button>
+              </div>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="border-b border-[#1c222e] bg-[#0b0e14] text-zinc-500 uppercase tracking-wider text-[10px]">
+                    <th class="py-2.5 pl-4 pr-2 w-8"><input id="select-all-rows" type="checkbox" class="accent-rose-500" /></th>
+                    <th class="py-2.5 pr-3">Severity</th>
+                    <th class="py-2.5 pr-3">Target &amp; Bentuk Catat</th>
+                    <th class="py-2.5 pr-3">Analisis</th>
+                    <th class="py-2.5 pr-3">Klaim Tim</th>
+                    <th class="py-2.5 pr-4 text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="findings-tbody" class="divide-y divide-[#171c26]">
+                  <tr><td colspan="6" class="py-12 text-center text-zinc-500">Belum ada data temuan.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+
+        <!-- TAB: MANUAL & SYNC -->
+        <div id="tab-manual" class="tab-panel hidden grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <section class="panel rounded-lg p-5 space-y-4">
+            <div class="border-b border-[#1c222e] pb-3">
+              <h2 class="text-sm font-semibold text-white">Input Temuan Manual</h2>
+              <p class="text-xs text-zinc-400 mt-0.5">Untuk situs dari HP/sosmed atau yang terkena proteksi WAF saat di-scan.</p>
+            </div>
+            <form id="manual-form" class="space-y-3 text-xs">
+              <div>
+                <label class="block text-zinc-400 mb-1">URL / Domain</label>
+                <input id="man-url" type="text" required placeholder="https://contoh-judol.com/slot" class="w-full input-box rounded-md px-3 py-2 mono text-zinc-100" />
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-zinc-400 mb-1">Severity</label>
+                  <select id="man-sev" class="w-full input-box rounded-md px-3 py-2 text-zinc-100">
+                    <option value="CRITICAL">CRITICAL</option>
+                    <option value="HIGH" selected>HIGH</option>
+                    <option value="MEDIUM">MEDIUM</option>
+                    <option value="LOW">LOW</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-zinc-400 mb-1">Status</label>
+                  <select id="man-claim" class="w-full input-box rounded-md px-3 py-2 text-zinc-100">
+                    <option value="pending_review" selected>Menunggu Penilaian</option>
+                    <option value="unclaimed">Belum Disubmit</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label class="block text-zinc-400 mb-1">Kategori</label>
+                <select id="man-cat" class="w-full input-box rounded-md px-3 py-2 text-zinc-100">
+                  <option value="Judol Aktif">Judol Aktif</option>
+                  <option value="Situs Resmi Tersusupi (SEO/Defacement)">Situs Resmi Tersusupi (.go.id / .ac.id)</option>
+                  <option value="Phishing / Penipuan">Phishing / Penipuan</option>
+                  <option value="Pinjol Ilegal">Pinjol Ilegal</option>
+                  <option value="Redirect Web Ilegal">Redirect Web Ilegal</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-zinc-400 mb-1">Bukti / Deskripsi</label>
+                <textarea id="man-desc" rows="3" required placeholder="Ringkas bukti yang ditemukan di situs..." class="w-full input-box rounded-md px-3 py-2 text-zinc-100"></textarea>
+              </div>
+              <div>
+                <label class="block text-zinc-400 mb-1">Catatan (Opsional)</label>
+                <input id="man-notes" type="text" class="w-full input-box rounded-md px-3 py-2 text-zinc-100" />
+              </div>
+              <button type="submit" class="px-4 py-2 rounded-md bg-rose-600 hover:bg-rose-500 text-white font-semibold">Simpan Temuan</button>
+            </form>
+          </section>
+
+          <section class="panel rounded-lg p-5 space-y-4">
+            <div class="border-b border-[#1c222e] pb-3">
+              <h2 class="text-sm font-semibold text-white">Sync Entri Sudah Disubmit</h2>
+              <p class="text-xs text-zinc-400 mt-0.5">Tempel URL yang sudah terlanjur disubmit di web panitia agar terkunci dan tidak diduplikat.</p>
+            </div>
+            <form id="import-form" class="space-y-3 text-xs">
+              <textarea id="import-urls" rows="8" placeholder="1 URL per baris..." class="w-full input-box rounded-md px-3 py-2 mono text-zinc-100"></textarea>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-zinc-400 mb-1">Status</label>
+                  <select id="import-status" class="w-full input-box rounded-md px-3 py-2 text-zinc-100">
+                    <option value="pending_review" selected>Menunggu Penilaian</option>
+                    <option value="valid">Valid (+1)</option>
+                    <option value="duplicate">Duplikat (0)</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-zinc-400 mb-1">Catatan</label>
+                  <input id="import-note" type="text" value="Sudah disubmit di portal panitia" class="w-full input-box rounded-md px-3 py-2 text-zinc-100" />
+                </div>
+              </div>
+              <button type="submit" class="px-4 py-2 rounded-md bg-[#1f2937] hover:bg-[#2a3648] border border-[#374151] text-white font-semibold">Sinkronkan</button>
+            </form>
+          </section>
+        </div>
+
+        <!-- TAB: TEAM REPORT -->
+        <div id="tab-report" class="tab-panel hidden space-y-4">
+          <section class="panel rounded-lg overflow-hidden">
+            <div class="p-4 border-b border-[#1c222e] flex items-center justify-between">
+              <div>
+                <h2 class="text-sm font-semibold text-white">Laporan Kontribusi Tim</h2>
+                <p class="text-xs text-zinc-400">Statistik temuan dan klaim per anggota.</p>
+              </div>
+              <button onclick="loadReport()" class="px-3 py-1.5 rounded border border-[#262e3d] hover:bg-[#161b24] text-xs text-zinc-300">Refresh</button>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="border-b border-[#1c222e] bg-[#0b0e14] text-zinc-500 uppercase text-[10px]">
+                    <th class="py-2.5 pl-4 pr-3">Anggota</th>
+                    <th class="py-2.5 pr-3">Peran</th>
+                    <th class="py-2.5 pr-3 text-right">Scan / Lapor</th>
+                    <th class="py-2.5 pr-3 text-right">High / Crit</th>
+                    <th class="py-2.5 pr-3 text-right">Menunggu</th>
+                    <th class="py-2.5 pr-3 text-right">Valid (+1)</th>
+                    <th class="py-2.5 pr-3 text-right">Duplikat</th>
+                    <th class="py-2.5 pr-4 text-right">Ditolak</th>
+                  </tr>
+                </thead>
+                <tbody id="report-tbody" class="divide-y divide-[#171c26]"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section id="leader-panel" class="hidden panel rounded-lg p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#1c222e] pb-3">
+              <div>
+                <h3 class="text-sm font-semibold text-white">Kontrol Ketua (Simon)</h3>
+                <p class="text-xs text-zinc-400">Kelola kredensial anggota dan backup database.</p>
+              </div>
+              <div class="flex gap-2">
+                <a href="/api/backup" class="px-3 py-1.5 rounded border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-xs text-emerald-300">Backup DB</a>
+                <button id="btn-clear-db" class="px-3 py-1.5 rounded border border-rose-800/70 bg-rose-950/50 hover:bg-rose-900/60 text-xs text-rose-200">Kosongkan Temuan</button>
+              </div>
+            </div>
+            <form id="reset-pw-form" class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+              <select id="reset-username" class="input-box rounded-md px-3 py-2 text-zinc-100">
+                <option value="rizky">Rizky</option>
+                <option value="pakmail">Pak Mail</option>
+                <option value="faez">Faez</option>
+                <option value="simon">Simon</option>
+              </select>
+              <input id="reset-new-pw" type="password" minlength="6" required placeholder="Password baru (min 6 karakter)" class="input-box rounded-md px-3 py-2 text-zinc-100" />
+              <button type="submit" class="px-4 py-2 rounded-md bg-amber-600 hover:bg-amber-500 text-white font-semibold">Reset Password</button>
+            </form>
+          </section>
+        </div>
+
+        <!-- TAB: SECURITY MONITOR (LEADER ONLY) -->
+        <div id="tab-security" class="tab-panel hidden space-y-4">
+          <section class="panel rounded-lg overflow-hidden">
+            <div class="p-4 border-b border-[#1c222e] flex items-center justify-between">
+              <div>
+                <h2 class="text-sm font-semibold text-white">IP Terblokir Otomatis (WAF / Anti-SQLi / Anti-XSS)</h2>
+                <p class="text-xs text-zinc-400">Setiap percobaan SQLi, XSS, path probing, scanner, atau brute-force otomatis diblokir.</p>
+              </div>
+              <button onclick="loadSecurity()" class="px-3 py-1.5 rounded border border-[#262e3d] hover:bg-[#161b24] text-xs text-zinc-300">Refresh</button>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="border-b border-[#1c222e] bg-[#0b0e14] text-zinc-500 uppercase text-[10px]">
+                    <th class="py-2.5 pl-4 pr-3">IP Address</th>
+                    <th class="py-2.5 pr-3">Alasan Blokir</th>
+                    <th class="py-2.5 pr-3 text-right">Hits</th>
+                    <th class="py-2.5 pr-4 text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="blocked-tbody" class="divide-y divide-[#171c26]"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="panel rounded-lg overflow-hidden">
+            <div class="p-4 border-b border-[#1c222e]">
+              <h3 class="text-sm font-semibold text-white">Log Insiden Keamanan Terbaru</h3>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="border-b border-[#1c222e] bg-[#0b0e14] text-zinc-500 uppercase text-[10px]">
+                    <th class="py-2.5 pl-4 pr-3">Waktu (UTC)</th>
+                    <th class="py-2.5 pr-3">IP</th>
+                    <th class="py-2.5 pr-3">Alasan</th>
+                    <th class="py-2.5 pr-4">Path</th>
+                  </tr>
+                </thead>
+                <tbody id="events-tbody" class="divide-y divide-[#171c26]"></tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+
+        <!-- TAB: TUTORIAL -->
+        <div id="tab-tutorial" class="tab-panel hidden">
+          <section class="panel rounded-lg p-6 space-y-5 text-xs leading-relaxed">
+            <div class="border-b border-[#1c222e] pb-3">
+              <h2 class="text-base font-semibold text-white">Panduan Singkat Anggota Tim</h2>
+              <p class="text-zinc-400 mt-0.5">Alur kerja bersama untuk Simon, Rizky, Pak Mail, dan Faez agar tidak terjadi entri Duplikat atau Ditolak.</p>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div class="rounded-md bg-[#0a0d12] border border-[#1c222e] p-4 space-y-1.5">
+                <div class="font-semibold text-white">1. Cari Web Ilegal (Auto-Hunt / Batch)</div>
+                <p class="text-zinc-400">Pilih TLD target (<code class="text-zinc-200">.go.id</code>, <code class="text-zinc-200">.ac.id</code>, <code class="text-zinc-200">.co.id</code>, <code class="text-zinc-200">.com</code>) + kata kunci di mode <b>Auto-Hunt TLD</b>, atau tempel daftar URL di <b>Batch URL Scan</b>. Hasil langsung dinilai Severity dan Deskripsi buktinya.</p>
+              </div>
+              <div class="rounded-md bg-[#0a0d12] border border-[#1c222e] p-4 space-y-1.5">
+                <div class="font-semibold text-white">2. Baca Level Severity</div>
+                <p class="text-zinc-400"><b class="text-rose-400">CRITICAL / HIGH:</b> indikasi kuat judol/tersusupi, cek sebentar lalu submit. <b class="text-amber-400">MEDIUM:</b> wajib buka di browser dulu sebelum submit. <b class="text-zinc-300">LOW / CLEAN:</b> abaikan.</p>
+              </div>
+              <div class="rounded-md bg-[#0a0d12] border border-[#1c222e] p-4 space-y-1.5">
+                <div class="font-semibold text-white">3. Selalu Pakai "Copy &amp; Klaim"</div>
+                <p class="text-zinc-400">Klik <b>Copy &amp; Klaim</b> pada baris temuan sebelum submit ke <code class="text-zinc-200">imphnen.dev</code>. Link langsung tersalin dan terkunci atas nama Anda sehingga 3 anggota lain langsung tahu link tersebut sudah diambil.</p>
+              </div>
+              <div class="rounded-md bg-[#0a0d12] border border-[#1c222e] p-4 space-y-1.5">
+                <div class="font-semibold text-white">4. Jika Nemu di HP / Terblokir WAF</div>
+                <p class="text-zinc-400">Gunakan menu <b>Lapor Manual &amp; Sync</b> untuk mencatat link yang Anda temukan langsung di luar scanner agar tetap tercatat dan tidak diduplikat anggota lain.</p>
+              </div>
+            </div>
+          </section>
+        </div>
+
+      </div>
+    </main>
+  </div>
+
+  <!-- Detail Modal -->
+  <div id="detail-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 p-4">
+    <div class="w-full max-w-2xl max-h-[90vh] overflow-y-auto panel rounded-lg p-5 space-y-4">
+      <div class="flex items-start justify-between gap-4 border-b border-[#1c222e] pb-3">
+        <div>
+          <div id="modal-badges" class="flex flex-wrap items-center gap-2"></div>
+          <h3 id="modal-url" class="text-sm font-semibold text-white mono mt-1.5 break-all"></h3>
+          <div id="modal-canonical" class="text-xs text-sky-400 mono mt-0.5"></div>
+          <div id="modal-actors" class="text-[11px] text-zinc-500 mt-1"></div>
+        </div>
+        <button id="modal-close" class="px-2.5 py-1 rounded border border-[#262e3d] hover:bg-[#161b24] text-xs text-zinc-300">Tutup</button>
+      </div>
+
+      <div class="space-y-3 text-xs">
+        <div class="rounded-md bg-[#0a0d12] border border-[#1c222e] p-3">
+          <div class="text-zinc-500 font-medium mb-1">Deskripsi Bukti</div>
+          <p id="modal-desc" class="text-zinc-200 leading-relaxed"></p>
+        </div>
+        <div class="rounded-md bg-[#0a0d12] border border-[#1c222e] p-3 space-y-2">
+          <div class="text-zinc-500 font-medium">Catatan Tim</div>
+          <div class="flex gap-2">
+            <input id="modal-notes-input" type="text" placeholder="Catatan..." class="flex-1 input-box rounded px-2.5 py-1.5 text-zinc-100" />
+            <button id="modal-save-notes" class="px-3 py-1.5 rounded bg-rose-600 hover:bg-rose-500 text-white font-medium">Simpan</button>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="rounded-md bg-[#0a0d12] border border-[#1c222e] p-3">
+            <div class="text-zinc-500 font-medium mb-1">Title</div>
+            <div id="modal-title" class="text-zinc-200 break-words"></div>
+          </div>
+          <div class="rounded-md bg-[#0a0d12] border border-[#1c222e] p-3">
+            <div class="text-zinc-500 font-medium mb-1">HTTP &amp; Redirects</div>
+            <div id="modal-redirects" class="text-zinc-300 mono break-all space-y-0.5"></div>
+          </div>
+        </div>
+        <div class="rounded-md bg-[#0a0d12] border border-[#1c222e] p-3">
+          <div class="text-zinc-500 font-medium mb-1.5">Sinyal Terdeteksi</div>
+          <div id="modal-signals" class="flex flex-wrap gap-1.5"></div>
+        </div>
+        <div class="rounded-md bg-[#0a0d12] border border-[#1c222e] p-3">
+          <div class="text-zinc-500 font-medium mb-1">Cuplikan Teks</div>
+          <p id="modal-snippet" class="text-zinc-400 leading-relaxed break-words"></p>
+        </div>
+        <div id="modal-discovered-wrap" class="rounded-md bg-[#0a0d12] border border-[#1c222e] p-3 hidden">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-zinc-500 font-medium">Link Keluar Terdeteksi</span>
+            <button id="btn-scan-discovered" class="px-2.5 py-1 rounded bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-medium">Scan Link Ini</button>
+          </div>
+          <div id="modal-discovered" class="max-h-32 overflow-y-auto mono text-[11px] text-zinc-300 space-y-0.5"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Password Modal -->
+  <div id="pw-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 p-4">
+    <div class="w-full max-w-sm panel rounded-lg p-5 space-y-4">
+      <div class="flex items-center justify-between border-b border-[#1c222e] pb-2.5">
+        <h3 class="text-sm font-semibold text-white">Ganti Password</h3>
+        <button id="pw-close" class="text-xs text-zinc-400 hover:text-white">Tutup</button>
+      </div>
+      <form id="pw-form" class="space-y-3 text-xs">
+        <input id="pw-old" type="password" required placeholder="Password saat ini" class="w-full input-box rounded px-3 py-2 text-zinc-100" />
+        <input id="pw-new" type="password" minlength="6" required placeholder="Password baru (min 6 karakter)" class="w-full input-box rounded px-3 py-2 text-zinc-100" />
+        <button type="submit" class="w-full py-2 rounded bg-rose-600 hover:bg-rose-500 text-white font-semibold">Simpan</button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    let currentUser = null;
+    let currentSeverity = 'ALL';
+    let cachedItems = [];
+    let selectedIds = new Set();
+    let activeModalItem = null;
+    let pollTimer = null;
+    let autoSyncTimer = null;
+
+    const sevClasses = {
+      CRITICAL: 'bg-rose-500/15 text-rose-400 border border-rose-500/30',
+      HIGH: 'bg-orange-500/15 text-orange-400 border border-orange-500/30',
+      MEDIUM: 'bg-amber-500/15 text-amber-300 border border-amber-500/30',
+      LOW: 'bg-zinc-800 text-zinc-300 border border-zinc-700',
+      CLEAN: 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30',
+      ERROR: 'bg-zinc-900 text-zinc-500 border border-zinc-800',
+      INVALID_RULE: 'bg-purple-500/15 text-purple-300 border border-purple-500/30',
+    };
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function fallbackCopy(text) {
+      if (navigator.clipboard && window.isSecureContext) {
+        return navigator.clipboard.writeText(text).catch(() => {});
+      }
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch {}
+      document.body.removeChild(ta);
+      return Promise.resolve();
+    }
+
+    function showToast(msg, type = 'info') {
+      const el = document.getElementById('toast');
+      const colors = {
+        info: 'bg-[#11151d] border-[#2a3344] text-zinc-200',
+        success: 'bg-[#0b1912] border-emerald-500/40 text-emerald-300',
+        error: 'bg-[#1c0c12] border-rose-500/40 text-rose-300',
+      };
+      el.className = `fixed bottom-5 right-5 z-50 max-w-sm rounded-md border px-3.5 py-2.5 text-xs shadow-2xl ${colors[type] || colors.info}`;
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window._toastT);
+      window._toastT = setTimeout(() => el.classList.add('hidden'), 3200);
+    }
+
+    async function apiFetch(url, options = {}) {
+      const res = await fetch(url, options);
+      if (res.status === 401) {
+        showLoginView();
+        throw new Error('Sesi berakhir, silakan login ulang.');
+      }
+      return res;
+    }
+
+    function updateCountdown() {
+      const now = Date.now();
+      const regClose = Date.parse('2026-12-04T00:00:00+07:00');
+      const subOpen = Date.parse('2026-12-05T00:00:00+07:00');
+      const subClose = Date.parse('2026-12-06T00:00:00+07:00');
+      const el = document.getElementById('countdown-badge');
+      const fmt = (ms) => {
+        const s = Math.max(0, Math.floor(ms / 1000));
+        return `${Math.floor(s / 3600)}j ${Math.floor((s % 3600) / 60)}m`;
+      };
+      if (now < regClose) el.textContent = `Daftar tutup ${fmt(regClose - now)} · Submit Sab 5 Des 00:00 WIB`;
+      else if (now < subOpen) el.textContent = `Submit buka dalam ${fmt(subOpen - now)} (Sab 5 Des 00:00 WIB)`;
+      else if (now < subClose) el.textContent = `SUBMIT BUKA · Sisa ${fmt(subClose - now)}`;
+      else el.textContent = 'Submit ditutup (Min 6 Des 00:00 WIB)';
+    }
+
+    function showLoginView() {
+      currentUser = null;
+      clearInterval(autoSyncTimer);
+      document.getElementById('app-view').classList.add('hidden');
+      document.getElementById('login-view').classList.remove('hidden');
+    }
+
+    function showAppView(user) {
+      currentUser = user;
+      document.getElementById('login-view').classList.add('hidden');
+      document.getElementById('app-view').classList.remove('hidden');
+      document.getElementById('user-name').textContent = user.display_name;
+      document.getElementById('user-role').textContent = user.role === 'leader' ? 'Ketua Tim' : 'Anggota Tim';
+      if (user.role === 'leader') {
+        document.getElementById('leader-panel').classList.remove('hidden');
+        document.getElementById('nav-security-btn').classList.remove('hidden');
+      } else {
+        document.getElementById('leader-panel').classList.add('hidden');
+        document.getElementById('nav-security-btn').classList.add('hidden');
+      }
+      updateCountdown();
+      loadFindings();
+      clearInterval(autoSyncTimer);
+      autoSyncTimer = setInterval(() => {
+        if (currentUser && document.getElementById('auto-sync-toggle').checked) loadFindings(true);
+      }, 8000);
+    }
+
+    async function checkSession() {
+      const res = await fetch('/api/auth/me');
+      const data = await res.json();
+      if (data.authenticated && data.user) showAppView(data.user);
+      else showLoginView();
+    }
+
+    document.getElementById('login-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const username = document.getElementById('login-username').value.trim();
+      const password = document.getElementById('login-password').value;
+      const errEl = document.getElementById('login-error');
+      errEl.classList.add('hidden');
+
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        errEl.textContent = data.detail || 'Login gagal.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      document.getElementById('login-password').value = '';
+      showAppView(data.user);
+      showToast(`Signed in sebagai ${data.user.display_name}`, 'success');
+    });
+
+    document.getElementById('btn-logout').addEventListener('click', async () => {
+      await fetch('/api/auth/logout', { method: 'POST' });
+      showLoginView();
+    });
+
+    // Sidebar Navigation
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.tab;
+        document.querySelectorAll('.nav-btn').forEach(b => {
+          b.className = 'nav-btn text-left px-3 py-2 rounded-md text-xs font-medium text-zinc-400 hover:text-zinc-200 hover:bg-[#141923] whitespace-nowrap';
+        });
+        btn.className = 'nav-btn text-left px-3 py-2 rounded-md text-xs font-medium bg-[#181e29] text-white whitespace-nowrap';
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+        document.getElementById(`tab-${target}`).classList.remove('hidden');
+        if (target === 'report') loadReport();
+        if (target === 'security') loadSecurity();
+      });
+    });
+
+    // Toggle Hunt vs Batch mode
+    document.getElementById('mode-hunt-btn').addEventListener('click', () => {
+      document.getElementById('mode-hunt-btn').className = 'px-3 py-1 rounded text-xs font-medium bg-rose-600 text-white';
+      document.getElementById('mode-batch-btn').className = 'px-3 py-1 rounded text-xs font-medium text-zinc-400 hover:text-zinc-200';
+      document.getElementById('pane-hunt').classList.remove('hidden');
+      document.getElementById('pane-batch').classList.add('hidden');
+      document.getElementById('file-upload-label').classList.add('hidden');
+    });
+    document.getElementById('mode-batch-btn').addEventListener('click', () => {
+      document.getElementById('mode-batch-btn').className = 'px-3 py-1 rounded text-xs font-medium bg-rose-600 text-white';
+      document.getElementById('mode-hunt-btn').className = 'px-3 py-1 rounded text-xs font-medium text-zinc-400 hover:text-zinc-200';
+      document.getElementById('pane-batch').classList.remove('hidden');
+      document.getElementById('pane-hunt').classList.add('hidden');
+      document.getElementById('file-upload-label').classList.remove('hidden');
+    });
+
+    function startJobPolling(jobId, fallbackTotal, activeBtn) {
+      const wrap = document.getElementById('scan-progress-wrap');
+      wrap.classList.remove('hidden');
+      clearInterval(pollTimer);
+      pollTimer = setInterval(async () => {
+        const jr = await apiFetch(`/api/scan/${jobId}`);
+        const jd = await jr.json();
+        const total = Math.max(1, jd.total || fallbackTotal);
+        const pct = Math.min(100, Math.round((jd.completed / total) * 100));
+        document.getElementById('scan-progress-label').textContent =
+          jd.status === 'completed'
+            ? `Selesai · ${jd.completed} target diproses`
+            : `Scanning ${jd.completed} / ${total}...`;
+        document.getElementById('scan-progress-pct').textContent = `${pct}%`;
+        document.getElementById('scan-progress-bar').style.width = `${pct}%`;
+
+        await loadFindings(true);
+        if (jd.status === 'completed' || jd.status === 'failed') {
+          clearInterval(pollTimer);
+          if (activeBtn) activeBtn.disabled = false;
+          if (jd.status === 'completed' && jd.completed === 0) {
+            showToast('Tidak ada domain baru ditemukan dari sumber ini; coba tambah seed/kata kunci lain.', 'info');
+          }
+        }
+      }, 900);
+    }
+
+    document.getElementById('btn-hunt').addEventListener('click', async () => {
+      const tlds = Array.from(document.querySelectorAll('.hunt-tld:checked')).map(el => el.value);
+      const keywords = document.getElementById('hunt-keywords').value.split(/[,;\n]+/).map(s => s.trim()).filter(Boolean);
+      const seeds = document.getElementById('hunt-seeds').value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+      if (!tlds.length) return showToast('Pilih minimal satu TLD.', 'error');
+      if (!keywords.length && !seeds.length) return showToast('Isi kata kunci atau domain seed.', 'error');
+
+      const btn = document.getElementById('btn-hunt');
+      btn.disabled = true;
+      document.getElementById('scan-progress-wrap').classList.remove('hidden');
+      document.getElementById('scan-progress-label').textContent = 'Mencari target via CT Logs & sitemap...';
+      document.getElementById('scan-progress-pct').textContent = '...';
+      document.getElementById('scan-progress-bar').style.width = '10%';
+
+      const res = await apiFetch('/api/hunt', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          keywords,
+          tlds,
+          seed_domains: seeds,
+          probe_injection_paths: document.getElementById('hunt-paths').checked,
+          discover_outbound: document.getElementById('hunt-outbound').checked,
+        }),
+      });
+      const data = await res.json();
+      startJobPolling(data.job_id, 20, btn);
+    });
+
+    document.getElementById('btn-scan').addEventListener('click', async () => {
+      const targets = document.getElementById('scan-targets').value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+      if (!targets.length) return;
+      const btn = document.getElementById('btn-scan');
+      btn.disabled = true;
+      const res = await apiFetch('/api/scan', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          targets,
+          concurrency: Number(document.getElementById('opt-concurrency').value),
+          request_delay_ms: Number(document.getElementById('opt-delay').value) || 0,
+          proxy_url: document.getElementById('opt-proxy').value.trim() || null,
+          check_cloaking: document.getElementById('opt-cloaking').checked,
+          discover_outbound: document.getElementById('opt-outbound').checked,
+          discover_subdomains_crt: document.getElementById('opt-crt').checked,
+          check_sitemap: document.getElementById('opt-sitemap').checked,
+        }),
+      });
+      const data = await res.json();
+      startJobPolling(data.job_id, targets.length, btn);
+    });
+
+    async function loadFindings(silent = false) {
+      const claim = document.getElementById('filter-claim').value;
+      const member = document.getElementById('filter-member').value;
+      const search = document.getElementById('filter-search').value.trim();
+      const validOnly = document.getElementById('filter-valid-only').checked;
+
+      const params = new URLSearchParams();
+      if (currentSeverity !== 'ALL') params.set('severity', currentSeverity);
+      if (claim !== 'ALL') params.set('claim_status', claim);
+      if (member !== 'ALL') params.set('member', member);
+      if (validOnly) params.set('valid_only', 'true');
+      if (search) params.set('search', search);
+
+      try {
+        const res = await apiFetch('/api/findings?' + params.toString());
+        const data = await res.json();
+        cachedItems = data.items || [];
+        document.getElementById('stat-valid').textContent = data.stats?.points_valid ?? 0;
+        document.getElementById('stat-pending').textContent = data.stats?.pending_review ?? 0;
+        document.getElementById('stat-ready').textContent = data.stats?.ready_to_submit ?? 0;
+        document.getElementById('stat-total').textContent = data.stats?.total ?? 0;
+        renderTable(cachedItems);
+      } catch (err) {
+        if (!silent) showToast(err.message, 'error');
+      }
+    }
+
+    function updateBulkBar() {
+      const bar = document.getElementById('bulk-bar');
+      document.getElementById('bulk-count').textContent = selectedIds.size;
+      if (selectedIds.size > 0) { bar.classList.remove('hidden'); bar.classList.add('flex'); }
+      else { bar.classList.add('hidden'); bar.classList.remove('flex'); }
+    }
+
+    function toggleSelectRow(id, checked) {
+      if (checked) selectedIds.add(id); else selectedIds.delete(id);
+      updateBulkBar();
+    }
+
+    document.getElementById('select-all-rows').addEventListener('change', (e) => {
+      if (e.target.checked) cachedItems.forEach(it => selectedIds.add(it.id));
+      else selectedIds.clear();
+      renderTable(cachedItems);
+      updateBulkBar();
+    });
+
+    async function applyBulkStatus(claimStatus) {
+      if (!selectedIds.size) return;
+      const res = await apiFetch('/api/findings/bulk-status', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: Array.from(selectedIds), claim_status: claimStatus }),
+      });
+      if (res.ok) {
+        selectedIds.clear();
+        document.getElementById('select-all-rows').checked = false;
+        updateBulkBar();
+        await loadFindings();
+        showToast('Status massal diperbarui.', 'success');
+      }
+    }
+
+    function renderTable(items) {
+      const tbody = document.getElementById('findings-tbody');
+      if (!items.length) {
+        tbody.innerHTML = '<tr><td colspan="6" class="py-12 text-center text-zinc-500">Tidak ada data temuan.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = items.map(it => {
+        const sevCls = sevClasses[it.severity] || sevClasses.ERROR;
+        const tags = [];
+        if (it.cloaking_detected) tags.push('<span class="text-[10px] text-fuchsia-400">cloaking</span>');
+        if (it.is_public_institution_compromise) tags.push('<span class="text-[10px] text-rose-400">institusi-tersusupi</span>');
+        if (!it.is_valid_rule) tags.push('<span class="text-[10px] text-purple-400">invalid-rule</span>');
+        const displayUrl = it.submit_url || it.raw_input;
+        const isLockedByOther = ['pending_review', 'valid'].includes(it.claim_status) && it.claimed_by && currentUser && it.claimed_by !== currentUser.display_name;
+        const checked = selectedIds.has(it.id) ? 'checked' : '';
+
+        return `
+          <tr class="hover:bg-[#141923]/60 transition">
+            <td class="py-3 pl-4 pr-2 align-top">
+              <input type="checkbox" ${checked} onchange="toggleSelectRow(${it.id}, this.checked)" class="accent-rose-500" />
+            </td>
+            <td class="py-3 pr-3 align-top whitespace-nowrap">
+              <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold ${sevCls}">${escapeHtml(it.severity)}</span>
+              <div class="text-[11px] text-zinc-500 mono mt-1">${it.score}/100${it.status_code ? ` · ${it.status_code}` : ''}</div>
+            </td>
+            <td class="py-3 pr-3 align-top max-w-xs">
+              <div class="mono text-zinc-100 break-all">${escapeHtml(displayUrl)}</div>
+              ${it.canonical_url ? `<div class="mono text-[11px] text-sky-400/90 break-all mt-0.5">${escapeHtml(it.canonical_url)}</div>` : ''}
+              ${tags.length ? `<div class="flex flex-wrap gap-2 mt-1">${tags.join('')}</div>` : ''}
+            </td>
+            <td class="py-3 pr-3 align-top max-w-md">
+              <div class="font-medium text-zinc-200">${escapeHtml(it.category)}</div>
+              <p class="text-zinc-400 mt-0.5 line-clamp-2 leading-relaxed">${escapeHtml(it.description)}</p>
+              ${it.team_notes ? `<div class="mt-1 text-[11px] text-amber-300/90">${escapeHtml(it.team_notes)}</div>` : ''}
+            </td>
+            <td class="py-3 pr-3 align-top whitespace-nowrap space-y-1">
+              <select onchange="updateClaim(${it.id}, this.value)" class="input-box rounded px-2 py-1 text-[11px] text-zinc-200">
+                <option value="unclaimed" ${it.claim_status === 'unclaimed' ? 'selected' : ''}>Belum Disubmit</option>
+                <option value="pending_review" ${it.claim_status === 'pending_review' ? 'selected' : ''}>Menunggu Penilaian</option>
+                <option value="valid" ${it.claim_status === 'valid' ? 'selected' : ''}>Valid (+1)</option>
+                <option value="duplicate" ${it.claim_status === 'duplicate' ? 'selected' : ''}>Duplikat (0)</option>
+                <option value="rejected" ${it.claim_status === 'rejected' ? 'selected' : ''}>Ditolak (0)</option>
+                <option value="ignored" ${it.claim_status === 'ignored' ? 'selected' : ''}>Abaikan</option>
+              </select>
+              <div class="text-[10px] text-zinc-500">
+                ${it.reported_by ? `${escapeHtml(it.reported_by)}` : ''}${it.claimed_by ? ` → <span class="text-amber-300">${escapeHtml(it.claimed_by)}</span>` : ''}
+              </div>
+            </td>
+            <td class="py-3 pr-4 align-top text-right whitespace-nowrap space-x-1">
+              ${it.is_valid_rule ? `
+                <button
+                  onclick="copyAndClaim(${it.id}, '${escapeHtml(displayUrl).replace(/'/g, "\\'")}')"
+                  class="px-2 py-1 rounded text-[11px] ${isLockedByOther ? 'bg-zinc-900 text-zinc-500 cursor-not-allowed' : 'bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 font-medium'}"
+                >${isLockedByOther ? 'Diklaim' : 'Copy & Klaim'}</button>
+              ` : ''}
+              <button onclick="openDetail(${it.id})" class="px-2 py-1 rounded text-[11px] border border-[#262e3d] hover:bg-[#161b24] text-zinc-300">Detail</button>
+              <button onclick="deleteItem(${it.id})" class="px-2 py-1 rounded text-[11px] text-zinc-500 hover:text-rose-300">Hapus</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    async function copyAndClaim(id, urlText) {
+      const res = await apiFetch(`/api/findings/${id}/claim`, { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.detail || 'Gagal klaim.', 'error');
+        await loadFindings();
+        return;
+      }
+      await fallbackCopy(urlText);
+      await loadFindings();
+      showToast(`Terklaim (${currentUser.display_name}) & URL disalin.`, 'success');
+    }
+
+    async function updateClaim(id, claimStatus) {
+      const res = await apiFetch(`/api/findings/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ claim_status: claimStatus }),
+      });
+      if (res.ok) await loadFindings();
+    }
+
+    async function deleteItem(id) {
+      const res = await apiFetch(`/api/findings/${id}`, { method: 'DELETE' });
+      const data = await res.json();
+      if (!res.ok) return showToast(data.detail || 'Gagal hapus.', 'error');
+      await loadFindings();
+    }
+
+    function openDetail(id) {
+      const it = cachedItems.find(x => x.id === id);
+      if (!it) return;
+      activeModalItem = it;
+      const sevCls = sevClasses[it.severity] || sevClasses.ERROR;
+      document.getElementById('modal-badges').innerHTML = `
+        <span class="px-2 py-0.5 rounded text-[11px] font-semibold ${sevCls}">${escapeHtml(it.severity)} (${it.score}/100)</span>
+        <span class="px-2 py-0.5 rounded text-[11px] bg-zinc-800 text-zinc-300">${escapeHtml(it.category)}</span>
+      `;
+      document.getElementById('modal-url').textContent = it.submit_url || it.raw_input;
+      document.getElementById('modal-canonical').textContent = it.canonical_url ? `Bentuk catat: ${it.canonical_url}` : '-';
+      document.getElementById('modal-actors').textContent = `Pelapor: ${it.reported_by || '-'} · Klaim: ${it.claimed_by || '-'} (${it.claim_status})`;
+      document.getElementById('modal-desc').textContent = it.description;
+      document.getElementById('modal-notes-input').value = it.team_notes || '';
+      document.getElementById('modal-title').textContent = it.title || '-';
+      const redirects = [
+        it.status_code ? `HTTP ${it.status_code} (${it.elapsed_ms} ms)` : 'No HTTP response',
+        ...(it.redirect_chain || []).map((r, i) => `Hop ${i + 1}: ${r}`)
+      ];
+      document.getElementById('modal-redirects').innerHTML = redirects.map(r => `<div>${escapeHtml(r)}</div>`).join('');
+      const sigs = it.matched_signals || [];
+      document.getElementById('modal-signals').innerHTML = sigs.length
+        ? sigs.map(s => `<span class="px-2 py-0.5 rounded bg-rose-500/10 border border-rose-500/25 text-rose-300">${escapeHtml(s.label)} (+${s.weight})</span>`).join('')
+        : '<span class="text-zinc-500">-</span>';
+      document.getElementById('modal-snippet').textContent = it.evidence_snippet || '-';
+
+      const discWrap = document.getElementById('modal-discovered-wrap');
+      const discLinks = it.discovered_links || [];
+      if (discLinks.length) {
+        discWrap.classList.remove('hidden');
+        document.getElementById('modal-discovered').innerHTML = discLinks.map(u => `<div class="break-all">${escapeHtml(u)}</div>`).join('');
+      } else {
+        discWrap.classList.add('hidden');
+      }
+      const modal = document.getElementById('detail-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    document.getElementById('modal-save-notes').addEventListener('click', async () => {
+      if (!activeModalItem) return;
+      const res = await apiFetch(`/api/findings/${activeModalItem.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ claim_status: activeModalItem.claim_status, team_notes: document.getElementById('modal-notes-input').value }),
+      });
+      if (res.ok) { showToast('Catatan disimpan.', 'success'); await loadFindings(); }
+    });
+
+    document.getElementById('modal-close').addEventListener('click', () => {
+      document.getElementById('detail-modal').classList.add('hidden');
+      document.getElementById('detail-modal').classList.remove('flex');
+    });
+
+    document.getElementById('btn-scan-discovered').addEventListener('click', () => {
+      if (!activeModalItem || !(activeModalItem.discovered_links || []).length) return;
+      document.getElementById('mode-batch-btn').click();
+      document.getElementById('scan-targets').value = activeModalItem.discovered_links.slice(0, 30).join('\n');
+      document.getElementById('modal-close').click();
+      document.getElementById('btn-scan').click();
+    });
+
+    // Live Validator
+    let liveTimer = null;
+    document.getElementById('live-check-input').addEventListener('input', (e) => {
+      clearTimeout(liveTimer);
+      const val = e.target.value.trim();
+      const box = document.getElementById('live-check-result');
+      if (!val) {
+        box.innerHTML = 'Tempel link untuk validasi format (300 char, tanpa port/IP) dan cek apakah sudah diklaim rekan tim.';
+        return;
+      }
+      liveTimer = setTimeout(async () => {
+        const res = await apiFetch('/api/validate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ urls: [val] }),
+        });
+        const data = await res.json();
+        const r = (data.results || [])[0];
+        if (!r) return;
+        const badge = r.is_valid
+          ? '<span class="text-emerald-400 font-semibold">LOLOS ATURAN</span>'
+          : '<span class="text-rose-400 font-semibold">TIDAK LOLOS</span>';
+        const dup = r.existing_claim
+          ? `<div class="mt-2 p-2 rounded bg-amber-500/10 border border-amber-500/30 text-amber-300">Sudah di DB · Status: <b>${escapeHtml(r.existing_claim.claim_status)}</b> (${escapeHtml(r.existing_claim.claimed_by || '-')})</div>`
+          : '';
+        const reasons = (r.reasons || []).length ? `<div class="text-rose-400 mt-1">${escapeHtml(r.reasons.join('; '))}</div>` : '';
+        box.innerHTML = `
+          <div class="flex justify-between">${badge}<span class="mono text-zinc-500">${val.length}/300</span></div>
+          <div class="mt-1.5 text-zinc-300">Bentuk Catat: <span class="mono text-sky-400">${escapeHtml(r.canonical_url || '-')}</span></div>
+          ${reasons}${dup}
+        `;
+      }, 200);
+    });
+
+    document.getElementById('file-input').addEventListener('change', async (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      const txt = await f.text();
+      document.getElementById('scan-targets').value = txt.split(/[\r\n,;]+/).map(s => s.trim()).filter(Boolean).join('\n');
+    });
+
+    document.getElementById('manual-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const res = await apiFetch('/api/findings/manual', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          url: document.getElementById('man-url').value,
+          severity: document.getElementById('man-sev').value,
+          claim_status: document.getElementById('man-claim').value,
+          category: document.getElementById('man-cat').value,
+          description: document.getElementById('man-desc').value,
+          team_notes: document.getElementById('man-notes').value,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) return showToast(data.detail || 'Gagal simpan.', 'error');
+      e.target.reset();
+      await loadFindings();
+      showToast('Temuan manual disimpan.', 'success');
+    });
+
+    document.getElementById('import-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const urls = document.getElementById('import-urls').value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+      if (!urls.length) return;
+      const res = await apiFetch('/api/findings/import-claimed', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          urls,
+          claim_status: document.getElementById('import-status').value,
+          note: document.getElementById('import-note').value,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) return showToast(data.detail || 'Gagal sinkronisasi.', 'error');
+      document.getElementById('import-urls').value = '';
+      await loadFindings();
+      showToast(`Sync: ${data.imported} masuk, ${data.already_claimed} sudah terklaim.`, 'success');
+    });
+
+    async function loadReport() {
+      const res = await apiFetch('/api/report');
+      const data = await res.json();
+      document.getElementById('report-tbody').innerHTML = (data.members || []).map(m => `
+        <tr class="hover:bg-[#141923]/60">
+          <td class="py-3 pl-4 pr-3 font-medium text-white">${escapeHtml(m.display_name)}</td>
+          <td class="py-3 pr-3 text-zinc-400">${m.role === 'leader' ? 'Ketua' : 'Anggota'}</td>
+          <td class="py-3 pr-3 text-right mono">${m.reported_total}</td>
+          <td class="py-3 pr-3 text-right mono text-orange-400">${m.reported_high_critical}</td>
+          <td class="py-3 pr-3 text-right mono text-amber-400">${m.pending_review}</td>
+          <td class="py-3 pr-3 text-right mono font-semibold text-emerald-400">${m.valid}</td>
+          <td class="py-3 pr-3 text-right mono text-zinc-500">${m.duplicate}</td>
+          <td class="py-3 pr-4 text-right mono text-rose-400">${m.rejected}</td>
+        </tr>
+      `).join('');
+    }
+
+    async function loadSecurity() {
+      const res = await apiFetch('/api/security');
+      if (!res.ok) return;
+      const data = await res.json();
+      const bans = data.blocked_ips || [];
+      document.getElementById('blocked-tbody').innerHTML = bans.length
+        ? bans.map(b => `
+          <tr>
+            <td class="py-2.5 pl-4 pr-3 mono text-rose-300">${escapeHtml(b.ip)}</td>
+            <td class="py-2.5 pr-3 text-zinc-300">${escapeHtml(b.reason)}</td>
+            <td class="py-2.5 pr-3 text-right mono">${b.hits}</td>
+            <td class="py-2.5 pr-4 text-right"><button onclick="unbanIp('${escapeHtml(b.ip)}')" class="px-2 py-1 rounded border border-[#262e3d] hover:bg-[#161b24] text-[11px] text-zinc-300">Unban</button></td>
+          </tr>
+        `).join('')
+        : '<tr><td colspan="4" class="py-6 text-center text-zinc-500">Tidak ada IP yang sedang terblokir.</td></tr>';
+
+      const evs = data.recent_events || [];
+      document.getElementById('events-tbody').innerHTML = evs.length
+        ? evs.map(ev => `
+          <tr>
+            <td class="py-2 pl-4 pr-3 mono text-zinc-500">${escapeHtml(ev.created_at)}</td>
+            <td class="py-2 pr-3 mono text-zinc-300">${escapeHtml(ev.ip)}</td>
+            <td class="py-2 pr-3 text-rose-300">${escapeHtml(ev.reason)}</td>
+            <td class="py-2 pr-4 mono text-zinc-400">${escapeHtml(ev.path)}</td>
+          </tr>
+        `).join('')
+        : '<tr><td colspan="4" class="py-6 text-center text-zinc-500">Belum ada insiden tercatat.</td></tr>';
+    }
+
+    async function unbanIp(ip) {
+      const res = await apiFetch('/api/security/unban', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ip }),
+      });
+      if (res.ok) { showToast(`IP ${ip} dibuka.`, 'success'); loadSecurity(); }
+    }
+
+    document.getElementById('btn-clear-db').addEventListener('click', async () => {
+      if (!confirm('Hapus semua data temuan?')) return;
+      const res = await apiFetch('/api/findings', { method: 'DELETE' });
+      if (res.ok) { await loadFindings(); showToast('Database dibersihkan.', 'info'); }
+    });
+
+    document.getElementById('reset-pw-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const uname = document.getElementById('reset-username').value;
+      const pw = document.getElementById('reset-new-pw').value;
+      const res = await apiFetch(`/api/users/${uname}/reset-password`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ new_password: pw }),
+      });
+      if (res.ok) { document.getElementById('reset-new-pw').value = ''; showToast(`Password ${uname} direset.`, 'success'); }
+    });
+
+    document.getElementById('btn-open-pw').addEventListener('click', () => {
+      document.getElementById('pw-modal').classList.remove('hidden');
+      document.getElementById('pw-modal').classList.add('flex');
+    });
+    document.getElementById('pw-close').addEventListener('click', () => {
+      document.getElementById('pw-modal').classList.add('hidden');
+      document.getElementById('pw-modal').classList.remove('flex');
+    });
+    document.getElementById('pw-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const res = await apiFetch('/api/auth/change-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          current_password: document.getElementById('pw-old').value,
+          new_password: document.getElementById('pw-new').value,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) return showToast(data.detail || 'Gagal ganti password.', 'error');
+      e.target.reset();
+      document.getElementById('pw-close').click();
+      showToast('Password diubah.', 'success');
+    });
+
+    document.querySelectorAll('.sev-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        currentSeverity = btn.dataset.sev;
+        document.querySelectorAll('.sev-btn').forEach(b => b.classList.remove('bg-[#1c222e]', 'text-white'));
+        btn.classList.add('bg-[#1c222e]', 'text-white');
+        loadFindings();
+      });
+    });
+    document.getElementById('filter-claim').addEventListener('change', () => loadFindings());
+    document.getElementById('filter-member').addEventListener('change', () => loadFindings());
+    document.getElementById('filter-valid-only').addEventListener('change', () => loadFindings());
+    document.getElementById('filter-search').addEventListener('input', () => {
+      clearTimeout(window._searchT);
+      window._searchT = setTimeout(() => loadFindings(), 220);
+    });
+
+    checkSession();
+  </script>
+</body>
+</html>

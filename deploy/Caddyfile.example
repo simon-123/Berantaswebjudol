@@ -1,0 +1,4 @@
+# Ganti domain-anda.com dengan domain/subdomain Anda (Caddy otomatis memasang HTTPS Let's Encrypt)
+domain-anda.com {
+    reverse_proxy 127.0.0.1:8000
+}

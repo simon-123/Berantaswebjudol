@@ -1,0 +1,14 @@
+[Unit]
+Description=GarudaWatch Anti-Judol Team Portal
+After=network.target
+
+[Service]
+User=ubuntu
+WorkingDirectory=/opt/garudawatch
+EnvironmentFile=/opt/garudawatch/.env
+ExecStart=/opt/garudawatch/.venv/bin/python run.py web --host 127.0.0.1 --port 8000
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
