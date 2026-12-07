@@ -8,7 +8,7 @@ from typing import Any
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi import Query
-from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -18,8 +18,16 @@ from app.auth import (
     create_session_token,
     verify_session_token,
 )
+from app.cluster import build_cluster_analysis
 from app.config import BASE_DIR
+from app.dossier import (
+    build_claims_and_scoring,
+    render_dossier_pdf_bytes,
+    render_printable_dossier_html,
+)
+from app.forensics import SCREENSHOT_DIR, run_deep_forensics
 from app.hunter import DEFAULT_HUNT_KEYWORDS, run_auto_hunt
+from app.netra_ai import analyze_with_netra, is_netra_configured
 from app.scanner import ScanOptions, run_batch_scan
 from app.security import (
     SecurityWAFMiddleware,
@@ -111,6 +119,21 @@ class HuntRequest(BaseModel):
 
 class UnbanRequest(BaseModel):
     ip: str = Field(..., min_length=3, max_length=64)
+
+
+class ForensicsRequest(BaseModel):
+    take_screenshots: bool = True
+    use_ai: bool = True
+
+
+class DossierUpdateRequest(BaseModel):
+    submission_id: str | None = Field(default=None, max_length=40)
+    team_name: str | None = Field(default=None, max_length=80)
+    contact_email: str | None = Field(default=None, max_length=120)
+    category_claim: str | None = Field(default=None, max_length=40)
+    extra_domains: list[str] | None = Field(default=None, max_length=30)
+    abuse_tickets: list[dict[str, Any]] | None = Field(default=None, max_length=10)
+    closing_notes: str | None = Field(default=None, max_length=1000)
 
 
 def get_current_user(request: Request) -> dict[str, Any]:
@@ -646,6 +669,252 @@ async def unban_ip(
 ) -> dict[str, Any]:
     ok = store.unban_ip(req.ip.strip())
     return {"unbanned": ok}
+
+
+# ---- Dossier, Forensics & claims.json Endpoints ----
+def _assemble_dossier_bundle(finding: dict[str, Any], dossier_row: dict[str, Any] | None) -> dict[str, Any]:
+    meta = dossier_row or {
+        "finding_id": finding["id"],
+        "submission_id": f"SUB-{finding['id']:06d}",
+        "team_name": "Tim Simon",
+        "contact_email": "ketua@example.com",
+        "category_claim": "judol",
+        "extra_domains": [],
+        "abuse_tickets": [],
+        "closing_notes": "",
+        "forensics": {},
+        "cluster": {},
+    }
+    forensics = meta.get("forensics") or {}
+    if not forensics:
+        forensics = {
+            "collected_at": finding.get("updated_at"),
+            "seed_domain": finding.get("host") or finding.get("canonical_url") or "",
+            "submit_url": finding.get("submit_url") or finding.get("raw_input"),
+            "final_url": finding.get("final_url") or finding.get("submit_url"),
+            "http_status": finding.get("status_code"),
+            "headers": {},
+            "dns": {"a_records": [], "ns_records": []},
+            "asn": {},
+            "rdap": {},
+            "tls": {},
+            "favicon_mmh3": None,
+            "urlscan_permalink": "",
+            "redirect_hops": [{"hop": 1, "url": finding.get("submit_url"), "status": finding.get("status_code")}],
+            "trackers": {},
+            "gambling_elements": {},
+            "payments": {},
+            "mirror_links": finding.get("discovered_links") or [],
+            "apk_links": [],
+            "public_checks": [],
+            "screenshots": [],
+        }
+
+    cluster = meta.get("cluster") or {}
+    if not cluster or not cluster.get("cluster_id"):
+        others = store.list_other_dossiers(finding["id"])
+        cluster = build_cluster_analysis(
+            forensics.get("seed_domain") or finding.get("host") or "",
+            forensics,
+            other_dossiers=others,
+            extra_domains=meta.get("extra_domains") or [],
+        )
+
+    scoring = build_claims_and_scoring(finding, meta, forensics, cluster)
+    return {
+        "finding": finding,
+        "meta": meta,
+        "forensics": forensics,
+        "cluster": cluster,
+        "scoring": scoring,
+    }
+
+
+@app.post("/api/findings/{finding_id}/forensics")
+async def run_finding_forensics(
+    finding_id: int,
+    req: ForensicsRequest = ForensicsRequest(),
+    _user: dict[str, Any] = Depends(get_current_user),
+) -> dict[str, Any]:
+    finding = store.get_by_id(finding_id)
+    if not finding:
+        raise HTTPException(status_code=404, detail="Temuan tidak ditemukan.")
+    target_url = finding.get("submit_url") or finding.get("raw_input")
+    try:
+        forensics = await run_deep_forensics(
+            finding_id, target_url, take_screenshots=req.take_screenshots
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    if req.use_ai and is_netra_configured():
+        ai_res = await analyze_with_netra(finding, forensics)
+        if ai_res:
+            forensics["ai_analysis"] = ai_res
+
+    existing = store.get_dossier(finding_id)
+    extra_domains = (existing or {}).get("extra_domains") or []
+    others = store.list_other_dossiers(finding_id)
+    cluster = build_cluster_analysis(
+        forensics["seed_domain"],
+        forensics,
+        other_dossiers=others,
+        extra_domains=extra_domains,
+    )
+    saved = store.upsert_dossier(
+        finding_id,
+        forensics=forensics,
+        cluster=cluster,
+    )
+    return _assemble_dossier_bundle(finding, saved)
+
+
+@app.post("/api/findings/{finding_id}/ai-analyze")
+async def run_finding_ai(
+    finding_id: int,
+    _user: dict[str, Any] = Depends(get_current_user),
+) -> dict[str, Any]:
+    finding = store.get_by_id(finding_id)
+    if not finding:
+        raise HTTPException(status_code=404, detail="Temuan tidak ditemukan.")
+    if not is_netra_configured():
+        raise HTTPException(status_code=400, detail="NETRA_API_KEY belum dikonfigurasi di server.")
+    bundle = _assemble_dossier_bundle(finding, store.get_dossier(finding_id))
+    forensics = bundle["forensics"]
+    ai_res = await analyze_with_netra(finding, forensics)
+    if not ai_res:
+        raise HTTPException(status_code=502, detail="Gagal menghubungi Netra Runtime AI.")
+    forensics["ai_analysis"] = ai_res
+    saved = store.upsert_dossier(finding_id, forensics=forensics)
+    return _assemble_dossier_bundle(finding, saved)
+
+
+@app.get("/api/findings/{finding_id}/dossier")
+async def get_finding_dossier(
+    finding_id: int,
+    _user: dict[str, Any] = Depends(get_current_user),
+) -> dict[str, Any]:
+    finding = store.get_by_id(finding_id)
+    if not finding:
+        raise HTTPException(status_code=404, detail="Temuan tidak ditemukan.")
+    dossier_row = store.get_dossier(finding_id)
+    return _assemble_dossier_bundle(finding, dossier_row)
+
+
+@app.patch("/api/findings/{finding_id}/dossier")
+async def update_finding_dossier(
+    finding_id: int,
+    req: DossierUpdateRequest,
+    _user: dict[str, Any] = Depends(get_current_user),
+) -> dict[str, Any]:
+    finding = store.get_by_id(finding_id)
+    if not finding:
+        raise HTTPException(status_code=404, detail="Temuan tidak ditemukan.")
+    existing = store.get_dossier(finding_id)
+    forensics = (existing or {}).get("forensics") or {}
+    extra = req.extra_domains if req.extra_domains is not None else ((existing or {}).get("extra_domains") or [])
+    seed_dom = forensics.get("seed_domain") or finding.get("host") or finding.get("canonical_url") or ""
+    cluster = build_cluster_analysis(
+        seed_dom,
+        forensics,
+        other_dossiers=store.list_other_dossiers(finding_id),
+        extra_domains=extra,
+    )
+    saved = store.upsert_dossier(
+        finding_id,
+        submission_id=req.submission_id,
+        team_name=req.team_name,
+        contact_email=req.contact_email,
+        category_claim=req.category_claim,
+        extra_domains=req.extra_domains,
+        abuse_tickets=req.abuse_tickets,
+        closing_notes=req.closing_notes,
+        cluster=cluster,
+    )
+    return _assemble_dossier_bundle(finding, saved)
+
+
+@app.get("/api/findings/{finding_id}/claims.json")
+async def download_claims_json(
+    finding_id: int,
+    _user: dict[str, Any] = Depends(get_current_user),
+):
+    finding = store.get_by_id(finding_id)
+    if not finding:
+        raise HTTPException(status_code=404, detail="Temuan tidak ditemukan.")
+    bundle = _assemble_dossier_bundle(finding, store.get_dossier(finding_id))
+    cj = bundle["scoring"]["claims_json"]
+    return JSONResponse(
+        content=cj,
+        headers={"Content-Disposition": f'attachment; filename="claims_{cj["submission_id"]}.json"'},
+    )
+
+
+@app.get("/api/findings/{finding_id}/dossier/print", response_class=HTMLResponse)
+async def print_dossier_html(
+    finding_id: int,
+    _user: dict[str, Any] = Depends(get_current_user),
+):
+    finding = store.get_by_id(finding_id)
+    if not finding:
+        raise HTTPException(status_code=404, detail="Temuan tidak ditemukan.")
+    bundle = _assemble_dossier_bundle(finding, store.get_dossier(finding_id))
+    html_doc = render_printable_dossier_html(
+        bundle["finding"],
+        bundle["meta"],
+        bundle["forensics"],
+        bundle["cluster"],
+        bundle["scoring"],
+    )
+    return HTMLResponse(content=html_doc)
+
+
+@app.get("/api/findings/{finding_id}/dossier.pdf")
+async def download_dossier_pdf(
+    finding_id: int,
+    _user: dict[str, Any] = Depends(get_current_user),
+):
+    finding = store.get_by_id(finding_id)
+    if not finding:
+        raise HTTPException(status_code=404, detail="Temuan tidak ditemukan.")
+    bundle = _assemble_dossier_bundle(finding, store.get_dossier(finding_id))
+    html_doc = render_printable_dossier_html(
+        bundle["finding"],
+        bundle["meta"],
+        bundle["forensics"],
+        bundle["cluster"],
+        bundle["scoring"],
+        embed_screenshots_base64=True,
+    )
+    try:
+        pdf_bytes = await render_dossier_pdf_bytes(html_doc)
+    except Exception as exc:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Gagal merender PDF via Playwright: {exc}. Gunakan tombol Print/PDF HTML sebagai alternatif.",
+        ) from exc
+    sub_id = bundle["scoring"]["claims_json"]["submission_id"]
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="dossier_{sub_id}.pdf"'},
+    )
+
+
+@app.get("/api/screenshots/{finding_id}/{filename}")
+async def get_screenshot(
+    finding_id: int,
+    filename: str,
+    _user: dict[str, Any] = Depends(get_current_user),
+):
+    import re
+
+    if not re.fullmatch(r"[a-z0-9_]+\.png", filename):
+        raise HTTPException(status_code=400, detail="Nama file tidak valid.")
+    fpath = SCREENSHOT_DIR / str(finding_id) / filename
+    if not fpath.exists():
+        raise HTTPException(status_code=404, detail="Screenshot tidak ditemukan.")
+    return FileResponse(fpath, media_type="image/png")
 
 
 @app.get("/api/export")

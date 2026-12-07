@@ -73,6 +73,19 @@ def test_waf_blocks_sqli_xss_probe_and_scanner_ua(tmp_path: Path, monkeypatch):
     assert "198.51.100.10" in blocked_ips
     assert "198.51.100.14" in blocked_ips
 
+    # 7. Spoofed X-Forwarded-For cannot bypass X-Real-IP ban
+    r_spoof = c_sqli.post(
+        "/api/auth/login",
+        headers={"X-Real-IP": "198.51.100.55", "X-Forwarded-For": "8.8.8.8"},
+        json={"username": "' OR 1=1--", "password": "abc"},
+    )
+    assert r_spoof.status_code == 403
+    r_spoof2 = c_sqli.get(
+        "/api/health",
+        headers={"X-Real-IP": "198.51.100.55", "X-Forwarded-For": "1.1.1.1"},
+    )
+    assert r_spoof2.status_code == 403
+
     r_unban = c_clean.post(
         "/api/security/unban",
         headers={"X-Real-IP": "198.51.100.99"},

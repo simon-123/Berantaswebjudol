@@ -599,6 +599,120 @@
           </div>
           <div id="modal-discovered" class="max-h-32 overflow-y-auto mono text-[11px] text-zinc-300 space-y-0.5"></div>
         </div>
+        <div class="pt-2 flex justify-end border-t border-[#1c222e]">
+          <button onclick="openDossierFromDetail()" class="px-3.5 py-1.5 rounded bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold">Buka Dossier &amp; claims.json Builder</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Dossier & claims.json Builder Modal -->
+  <div id="dossier-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/85 p-3 sm:p-5">
+    <div class="w-full max-w-5xl max-h-[92vh] overflow-y-auto panel rounded-lg p-5 space-y-4">
+      <div class="flex flex-wrap items-start justify-between gap-3 border-b border-[#1c222e] pb-3">
+        <div>
+          <div class="text-[11px] uppercase tracking-wider text-rose-400 font-semibold">Hackathon 303 Dossier Builder</div>
+          <h3 id="dos-title" class="text-base font-semibold text-white mono mt-0.5">-</h3>
+          <div id="dos-score-line" class="text-xs text-zinc-400 mt-0.5">-</div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btn-run-forensics" class="px-3 py-1.5 rounded bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white text-xs font-semibold">
+            Forensik + Screenshot + AI
+          </button>
+          <button id="btn-run-ai" class="px-3 py-1.5 rounded bg-fuchsia-600/20 hover:bg-fuchsia-600/35 border border-fuchsia-500/40 text-fuchsia-300 text-xs font-medium">
+            Analisa AI Netra
+          </button>
+          <a id="btn-dl-claims" href="#" target="_blank" class="px-3 py-1.5 rounded bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 text-xs font-medium">
+            claims.json
+          </a>
+          <a id="btn-dl-pdf" href="#" target="_blank" class="px-3 py-1.5 rounded bg-amber-600/20 hover:bg-amber-600/30 border border-amber-500/40 text-amber-300 text-xs font-semibold">
+            Dossier .PDF
+          </a>
+          <a id="btn-print-dossier" href="#" target="_blank" class="px-3 py-1.5 rounded bg-sky-600/20 hover:bg-sky-600/30 border border-sky-500/40 text-sky-300 text-xs font-medium">
+            Print HTML
+          </a>
+          <button id="dos-close" class="px-2.5 py-1.5 rounded border border-[#262e3d] hover:bg-[#161b24] text-xs text-zinc-300">Tutup</button>
+        </div>
+      </div>
+
+      <!-- Metadata & Abuse Ticket Form -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 text-xs">
+        <form id="dossier-meta-form" class="lg:col-span-5 rounded-md bg-[#0a0d12] border border-[#1c222e] p-3.5 space-y-2.5">
+          <div class="font-semibold text-zinc-200 border-b border-[#1c222e] pb-1.5">Metadata Klaim &amp; Tiket Abuse</div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[11px] text-zinc-400 mb-1">Submission ID</label>
+              <input id="dos-sub-id" type="text" class="w-full input-box rounded px-2.5 py-1.5 mono text-zinc-100" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-zinc-400 mb-1">Kategori Klaim</label>
+              <select id="dos-cat" class="w-full input-box rounded px-2.5 py-1.5 text-zinc-100">
+                <option value="judol">judol</option>
+                <option value="phishing">phishing</option>
+                <option value="pinjol">pinjol</option>
+                <option value="scam">scam</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[11px] text-zinc-400 mb-1">Nama Tim</label>
+              <input id="dos-team" type="text" class="w-full input-box rounded px-2.5 py-1.5 text-zinc-100" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-zinc-400 mb-1">Email Kontak Ketua</label>
+              <input id="dos-contact" type="email" class="w-full input-box rounded px-2.5 py-1.5 text-zinc-100" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-[11px] text-zinc-400 mb-1">Domain Klaster Tambahan (1 per baris)</label>
+            <textarea id="dos-extra-domains" rows="2" placeholder="mirror1.com&#10;mirror2.net" class="w-full input-box rounded px-2.5 py-1.5 mono text-zinc-100"></textarea>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <div>
+              <label class="block text-[11px] text-zinc-400 mb-1">Tiket: Jalur</label>
+              <input id="dos-tick-target" type="text" placeholder="Abuse hosting" class="w-full input-box rounded px-2 py-1.5 text-zinc-100" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-zinc-400 mb-1">Tujuan</label>
+              <input id="dos-tick-dest" type="text" placeholder="abuse@..." class="w-full input-box rounded px-2 py-1.5 text-zinc-100" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-zinc-400 mb-1">Ref ID (ACT_TICKET)</label>
+              <input id="dos-tick-ref" type="text" placeholder="HS-2291-XYZ" class="w-full input-box rounded px-2 py-1.5 mono text-zinc-100" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-[11px] text-zinc-400 mb-1">Catatan Penutup</label>
+            <input id="dos-closing" type="text" placeholder="Opsional..." class="w-full input-box rounded px-2.5 py-1.5 text-zinc-100" />
+          </div>
+          <button type="submit" class="w-full py-1.5 rounded bg-[#1f2937] hover:bg-[#2a3648] border border-[#374151] text-white font-semibold">
+            Simpan &amp; Hitung Ulang Skor
+          </button>
+        </form>
+
+        <!-- Forensics & Scoring Preview -->
+        <div class="lg:col-span-7 space-y-3">
+          <div class="rounded-md bg-[#0a0d12] border border-[#1c222e] p-3.5">
+            <div class="font-semibold text-zinc-200 mb-2">Klaim Item Terpenuhi</div>
+            <div id="dos-claims-table" class="space-y-1 text-[11px]"></div>
+          </div>
+          <div class="rounded-md bg-[#0a0d12] border border-[#1c222e] p-3.5 space-y-1.5 text-[11px]">
+            <div class="font-semibold text-zinc-200">Ringkasan Forensik &amp; Klaster</div>
+            <div id="dos-forensic-summary" class="text-zinc-400 space-y-1 mono"></div>
+          </div>
+          <div id="dos-shots-wrap" class="hidden rounded-md bg-[#0a0d12] border border-[#1c222e] p-3.5 space-y-2">
+            <div class="font-semibold text-zinc-200 text-[11px]">Screenshot Bukti Terambil</div>
+            <div id="dos-shots" class="grid grid-cols-1 sm:grid-cols-3 gap-2"></div>
+          </div>
+          <div class="rounded-md bg-[#0a0d12] border border-[#1c222e] p-3.5 space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="font-semibold text-zinc-200 text-[11px]">Preview claims.json</span>
+              <button onclick="copyClaimsJson()" class="px-2 py-0.5 rounded border border-[#262e3d] text-[10px] text-zinc-300 hover:bg-[#161b24]">Copy JSON</button>
+            </div>
+            <pre id="dos-claims-json" class="max-h-40 overflow-y-auto text-[10.5px] mono text-emerald-300"></pre>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -982,10 +1096,11 @@
             <td class="py-3 pr-4 align-top text-right whitespace-nowrap space-x-1">
               ${it.is_valid_rule ? `
                 <button
-                  onclick="copyAndClaim(${it.id}, '${escapeHtml(displayUrl).replace(/'/g, "\\'")}')"
+                  onclick="copyAndClaim(${it.id})"
                   class="px-2 py-1 rounded text-[11px] ${isLockedByOther ? 'bg-zinc-900 text-zinc-500 cursor-not-allowed' : 'bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 font-medium'}"
                 >${isLockedByOther ? 'Diklaim' : 'Copy & Klaim'}</button>
               ` : ''}
+              <button onclick="openDossier(${it.id})" class="px-2 py-1 rounded text-[11px] bg-rose-600/20 hover:bg-rose-600/35 border border-rose-500/30 text-rose-300 font-medium">Dossier</button>
               <button onclick="openDetail(${it.id})" class="px-2 py-1 rounded text-[11px] border border-[#262e3d] hover:bg-[#161b24] text-zinc-300">Detail</button>
               <button onclick="deleteItem(${it.id})" class="px-2 py-1 rounded text-[11px] text-zinc-500 hover:text-rose-300">Hapus</button>
             </td>
@@ -994,7 +1109,9 @@
       }).join('');
     }
 
-    async function copyAndClaim(id, urlText) {
+    async function copyAndClaim(id) {
+      const it = cachedItems.find(x => x.id === id);
+      const urlText = it ? (it.submit_url || it.raw_input || '') : '';
       const res = await apiFetch(`/api/findings/${id}/claim`, { method: 'POST' });
       const data = await res.json();
       if (!res.ok) {
@@ -1002,7 +1119,7 @@
         await loadFindings();
         return;
       }
-      await fallbackCopy(urlText);
+      if (urlText) await fallbackCopy(urlText);
       await loadFindings();
       showToast(`Terklaim (${currentUser.display_name}) & URL disalin.`, 'success');
     }
@@ -1075,6 +1192,173 @@
     document.getElementById('modal-close').addEventListener('click', () => {
       document.getElementById('detail-modal').classList.add('hidden');
       document.getElementById('detail-modal').classList.remove('flex');
+    });
+
+    // ---- Dossier & claims.json Builder ----
+    let activeDossierId = null;
+    let activeDossierBundle = null;
+
+    function openDossierFromDetail() {
+      if (!activeModalItem) return;
+      document.getElementById('modal-close').click();
+      openDossier(activeModalItem.id);
+    }
+
+    async function openDossier(id) {
+      activeDossierId = id;
+      const modal = document.getElementById('dossier-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      const res = await apiFetch(`/api/findings/${id}/dossier`);
+      if (!res.ok) return showToast('Gagal memuat dossier.', 'error');
+      const bundle = await res.json();
+      renderDossierModal(bundle);
+    }
+
+    function renderDossierModal(bundle) {
+      activeDossierBundle = bundle;
+      const f = bundle.finding;
+      const m = bundle.meta;
+      const fo = bundle.forensics || {};
+      const cl = bundle.cluster || {};
+      const sc = bundle.scoring || {};
+
+      document.getElementById('dos-title').textContent = `${m.submission_id} · ${fo.seed_domain || f.host || f.canonical_url}`;
+      document.getElementById('dos-score-line').textContent =
+        `Klaster ${cl.cluster_id || '-'} (${cl.total_domains || 1} domain) · Skor Klaim: ${sc.capped_total || 0} / 20 Poin (Mentah: ${sc.raw_total || 0})`;
+      document.getElementById('btn-dl-claims').href = `/api/findings/${f.id}/claims.json`;
+      document.getElementById('btn-dl-pdf').href = `/api/findings/${f.id}/dossier.pdf`;
+      document.getElementById('btn-print-dossier').href = `/api/findings/${f.id}/dossier/print`;
+
+      document.getElementById('dos-sub-id').value = m.submission_id || '';
+      document.getElementById('dos-cat').value = m.category_claim || 'judol';
+      document.getElementById('dos-team').value = m.team_name || 'Tim Simon';
+      document.getElementById('dos-contact').value = m.contact_email || '';
+      document.getElementById('dos-extra-domains').value = (m.extra_domains || []).join('\n');
+      document.getElementById('dos-closing').value = m.closing_notes || '';
+
+      const firstTick = (m.abuse_tickets || [])[0] || {};
+      document.getElementById('dos-tick-target').value = firstTick.target || 'Abuse hosting';
+      document.getElementById('dos-tick-dest').value = firstTick.destination || ((fo.rdap || {}).abuse_email || '');
+      document.getElementById('dos-tick-ref').value = firstTick.ref_id || '';
+
+      const rows = sc.claim_rows || [];
+      document.getElementById('dos-claims-table').innerHTML = rows.length
+        ? rows.map(r => `<div class="flex justify-between border-b border-[#171c26] pb-1"><span><b class="mono text-emerald-300">${escapeHtml(r.item_code)}</b> — ${escapeHtml(r.reason)}</span><span class="mono text-zinc-300">+${r.points} (Hal.${r.evidence_page})</span></div>`).join('')
+        : '<div class="text-zinc-500">Klik "Jalankan Forensik + Screenshot" untuk mengumpulkan bukti otomatis.</div>';
+
+      const pay = fo.payments || {};
+      const trk = fo.trackers || {};
+      const rdap = fo.rdap || {};
+      const asn = fo.asn || {};
+      const tls = fo.tls || {};
+      const ai = fo.ai_analysis || {};
+      const lines = [
+        `Favicon mmh3: ${fo.favicon_mmh3 ?? '-'}`,
+        `DNS A: ${(fo.dns?.a_records || []).join(', ') || '-'} | NS: ${(fo.dns?.ns_records || []).join(', ') || '-'}`,
+        `ASN/Hosting: ${asn.asn || '-'} ${asn.org || ''} | Registrar: ${rdap.registrar || '-'} (${rdap.abuse_email || '-'})`,
+        `TLS SAN: ${(tls.sans || []).slice(0, 6).join(', ') || '-'}`,
+        `Trackers: ${[...(trk.ga_ids || []), ...(trk.gtm_ids || []), ...(trk.adsense_ids || [])].join(', ') || '-'}`,
+        `Mirrors: ${(fo.mirror_links || []).length} | Bank: ${(pay.banks || []).length} | E-wallet: ${(pay.ewallets || []).length} | QRIS: ${(pay.qris_nmids || []).join(', ') || (pay.has_qris_mention ? 'Ya' : '-')} | VA: ${(pay.virtual_accounts || []).map(v => v.prefix).join(', ') || '-'}`,
+        ai.ringkasan ? `AI Netra (${ai.category_claim}): ${ai.ringkasan}` : '',
+      ].filter(Boolean);
+      document.getElementById('dos-forensic-summary').innerHTML = lines.map(l => `<div>${escapeHtml(l)}</div>`).join('');
+
+      const shots = fo.screenshots || [];
+      const swrap = document.getElementById('dos-shots-wrap');
+      if (shots.length) {
+        swrap.classList.remove('hidden');
+        document.getElementById('dos-shots').innerHTML = shots.map(s => `
+          <a href="/api/screenshots/${f.id}/${escapeHtml(s.filename)}" target="_blank" class="block border border-[#262e3d] rounded overflow-hidden">
+            <img src="/api/screenshots/${f.id}/${escapeHtml(s.filename)}" class="w-full h-24 object-cover" />
+            <div class="p-1 text-[10px] text-zinc-400 mono truncate">${escapeHtml(s.slot)}</div>
+          </a>
+        `).join('');
+      } else {
+        swrap.classList.add('hidden');
+      }
+
+      document.getElementById('dos-claims-json').textContent = JSON.stringify(sc.claims_json || {}, null, 2);
+    }
+
+    document.getElementById('btn-run-forensics').addEventListener('click', async () => {
+      if (!activeDossierId) return;
+      const btn = document.getElementById('btn-run-forensics');
+      btn.disabled = true;
+      btn.textContent = 'Memproses Forensik + Screenshot + AI...';
+      try {
+        const res = await apiFetch(`/api/findings/${activeDossierId}/forensics`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ take_screenshots: true, use_ai: true }),
+        });
+        const data = await res.json();
+        if (!res.ok) return showToast(data.detail || 'Gagal forensik.', 'error');
+        renderDossierModal(data);
+        showToast('Forensik, Screenshot & AI Netra selesai!', 'success');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Forensik + Screenshot + AI';
+      }
+    });
+
+    document.getElementById('btn-run-ai').addEventListener('click', async () => {
+      if (!activeDossierId) return;
+      const btn = document.getElementById('btn-run-ai');
+      btn.disabled = true;
+      btn.textContent = 'Menganalisa AI...';
+      try {
+        const res = await apiFetch(`/api/findings/${activeDossierId}/ai-analyze`, { method: 'POST' });
+        const data = await res.json();
+        if (!res.ok) return showToast(data.detail || 'Gagal Analisa AI.', 'error');
+        renderDossierModal(data);
+        showToast('Ringkasan AI Netra berhasil ditambahkan ke Dossier!', 'success');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Analisa AI Netra';
+      }
+    });
+
+    document.getElementById('dossier-meta-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!activeDossierId) return;
+      const extraDomains = document.getElementById('dos-extra-domains').value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+      const refId = document.getElementById('dos-tick-ref').value.trim();
+      const tickets = refId ? [{
+        target: document.getElementById('dos-tick-target').value.trim() || 'Abuse hosting',
+        destination: document.getElementById('dos-tick-dest').value.trim(),
+        ref_id: refId,
+        sent_at: new Date().toISOString(),
+      }] : [];
+
+      const res = await apiFetch(`/api/findings/${activeDossierId}/dossier`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          submission_id: document.getElementById('dos-sub-id').value.trim(),
+          team_name: document.getElementById('dos-team').value.trim(),
+          contact_email: document.getElementById('dos-contact').value.trim(),
+          category_claim: document.getElementById('dos-cat').value,
+          extra_domains: extraDomains,
+          abuse_tickets: tickets,
+          closing_notes: document.getElementById('dos-closing').value.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) return showToast(data.detail || 'Gagal simpan dossier.', 'error');
+      renderDossierModal(data);
+      showToast('Metadata dossier & skor klaim diperbarui!', 'success');
+    });
+
+    function copyClaimsJson() {
+      if (!activeDossierBundle) return;
+      fallbackCopy(JSON.stringify(activeDossierBundle.scoring.claims_json, null, 2));
+      showToast('claims.json disalin!', 'success');
+    }
+
+    document.getElementById('dos-close').addEventListener('click', () => {
+      document.getElementById('dossier-modal').classList.add('hidden');
+      document.getElementById('dossier-modal').classList.remove('flex');
     });
 
     document.getElementById('btn-scan-discovered').addEventListener('click', () => {

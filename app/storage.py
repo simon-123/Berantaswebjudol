@@ -155,6 +155,24 @@ class ScannerStore:
                 )
                 """
             )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS dossiers (
+                    finding_id INTEGER PRIMARY KEY,
+                    submission_id TEXT NOT NULL DEFAULT '',
+                    team_name TEXT NOT NULL DEFAULT 'Tim Simon',
+                    contact_email TEXT NOT NULL DEFAULT 'ketua@example.com',
+                    category_claim TEXT NOT NULL DEFAULT 'judol',
+                    extra_domains_json TEXT NOT NULL DEFAULT '[]',
+                    abuse_tickets_json TEXT NOT NULL DEFAULT '[]',
+                    closing_notes TEXT NOT NULL DEFAULT '',
+                    forensics_json TEXT NOT NULL DEFAULT '{}',
+                    cluster_json TEXT NOT NULL DEFAULT '{}',
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                )
+                """
+            )
 
             # Seed initial team accounts if users table is empty
             cnt = conn.execute("SELECT COUNT(*) AS cnt FROM users").fetchone()["cnt"]
@@ -735,6 +753,116 @@ class ScannerStore:
         return {
             "blocked_ips": [dict(b) for b in bans],
             "recent_events": [dict(e) for e in events],
+        }
+
+    # ---- Dossier operations ----
+    def upsert_dossier(
+        self,
+        finding_id: int,
+        *,
+        submission_id: str | None = None,
+        team_name: str | None = None,
+        contact_email: str | None = None,
+        category_claim: str | None = None,
+        extra_domains: list[str] | None = None,
+        abuse_tickets: list[dict[str, Any]] | None = None,
+        closing_notes: str | None = None,
+        forensics: dict[str, Any] | None = None,
+        cluster: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        now = _utc_now()
+        with self._connect() as conn:
+            existing = conn.execute(
+                "SELECT * FROM dossiers WHERE finding_id = ?", (finding_id,)
+            ).fetchone()
+            if existing:
+                conn.execute(
+                    """
+                    UPDATE dossiers SET
+                        submission_id = ?,
+                        team_name = ?,
+                        contact_email = ?,
+                        category_claim = ?,
+                        extra_domains_json = ?,
+                        abuse_tickets_json = ?,
+                        closing_notes = ?,
+                        forensics_json = ?,
+                        cluster_json = ?,
+                        updated_at = ?
+                    WHERE finding_id = ?
+                    """,
+                    (
+                        submission_id if submission_id is not None else existing["submission_id"],
+                        team_name if team_name is not None else existing["team_name"],
+                        contact_email if contact_email is not None else existing["contact_email"],
+                        category_claim if category_claim is not None else existing["category_claim"],
+                        json.dumps(extra_domains) if extra_domains is not None else existing["extra_domains_json"],
+                        json.dumps(abuse_tickets) if abuse_tickets is not None else existing["abuse_tickets_json"],
+                        closing_notes if closing_notes is not None else existing["closing_notes"],
+                        json.dumps(forensics) if forensics is not None else existing["forensics_json"],
+                        json.dumps(cluster) if cluster is not None else existing["cluster_json"],
+                        now,
+                        finding_id,
+                    ),
+                )
+            else:
+                conn.execute(
+                    """
+                    INSERT INTO dossiers (
+                        finding_id, submission_id, team_name, contact_email, category_claim,
+                        extra_domains_json, abuse_tickets_json, closing_notes,
+                        forensics_json, cluster_json, created_at, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        finding_id,
+                        submission_id or f"SUB-{finding_id:06d}",
+                        team_name or "Tim Simon",
+                        contact_email or "ketua@example.com",
+                        category_claim or "judol",
+                        json.dumps(extra_domains or []),
+                        json.dumps(abuse_tickets or []),
+                        closing_notes or "",
+                        json.dumps(forensics or {}),
+                        json.dumps(cluster or {}),
+                        now,
+                        now,
+                    ),
+                )
+            row = conn.execute(
+                "SELECT * FROM dossiers WHERE finding_id = ?", (finding_id,)
+            ).fetchone()
+        return self._dossier_to_dict(row)
+
+    def get_dossier(self, finding_id: int) -> dict[str, Any] | None:
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT * FROM dossiers WHERE finding_id = ?", (finding_id,)
+            ).fetchone()
+        return self._dossier_to_dict(row) if row else None
+
+    def list_other_dossiers(self, exclude_finding_id: int) -> list[dict[str, Any]]:
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT * FROM dossiers WHERE finding_id != ?", (exclude_finding_id,)
+            ).fetchall()
+        return [self._dossier_to_dict(r) for r in rows]
+
+    @staticmethod
+    def _dossier_to_dict(row: sqlite3.Row) -> dict[str, Any]:
+        return {
+            "finding_id": row["finding_id"],
+            "submission_id": row["submission_id"],
+            "team_name": row["team_name"],
+            "contact_email": row["contact_email"],
+            "category_claim": row["category_claim"],
+            "extra_domains": json.loads(row["extra_domains_json"]),
+            "abuse_tickets": json.loads(row["abuse_tickets_json"]),
+            "closing_notes": row["closing_notes"],
+            "forensics": json.loads(row["forensics_json"]),
+            "cluster": json.loads(row["cluster_json"]),
+            "created_at": row["created_at"],
+            "updated_at": row["updated_at"],
         }
 
     @staticmethod

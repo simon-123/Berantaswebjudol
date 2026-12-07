@@ -42,12 +42,13 @@ AUTO_BAN_SECONDS = 1800  # 30 minutes
 
 
 def get_client_ip(request: Request) -> str:
-    xff = request.headers.get("x-forwarded-for")
-    if xff:
-        return xff.split(",")[0].strip()
+    # Prefer X-Real-IP set directly by Nginx ($remote_addr) so clients cannot spoof X-Forwarded-For
     x_real = request.headers.get("x-real-ip")
     if x_real:
         return x_real.strip()
+    xff = request.headers.get("x-forwarded-for")
+    if xff:
+        return xff.split(",")[-1].strip()
     if request.client and request.client.host:
         return request.client.host
     return "unknown"
